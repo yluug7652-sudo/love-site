@@ -100,7 +100,7 @@ body.gift .stk{cursor:default}
     <div class="lab">Что подарим?</div>
     <div class="types" id="types"></div>
     <label for="nm">Как зовут человека?</label>
-    <input id="nm" maxlength="30" value="Солнышко" autocomplete="off">
+    <input id="nm" maxlength="30" placeholder="Например, Маша" autocomplete="off">
     <div class="row"><label for="nt" style="margin-bottom:8px">Маленькая записка</label><span class="cnt" id="cnt"></span></div>
     <textarea id="nt" maxlength="180"></textarea>
     <div class="lab">Шрифт записки</div><div class="opt" id="o-font"></div>
@@ -180,7 +180,7 @@ function frame(){tick+=.09;if(cur.k==='letter'&&opened>0&&opened<1)opened=Math.m
 setInterval(frame,95);
 function render(){$('to').textContent=$('nm').value.trim()||'Для тебя';$('note').textContent=$('nt').value;$('cnt').textContent=$('nt').value.length+' / 180'}
 function pick(t){cur=t;opened=0;$('open').hidden=t.k!=='letter';$('open').textContent='Открыть письмо';
-  if(!dirty)$('nt').value=t.t;document.querySelectorAll('#types button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===t.k));render()}
+  $('nt').placeholder=t.t;document.querySelectorAll('#types button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===t.k));render()}
 TYPES.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t.n;b.dataset.k=t.k;b.onclick=()=>pick(t);$('types').appendChild(b)});
 $('nm').oninput=render;$('nt').oninput=()=>{dirty=true;render()};
 $('go').onclick=()=>{burst=1;opened=0;$('open').textContent='Открыть письмо';if(cur.k==='letter')$('open').hidden=false;$('note').style.opacity=0;setTimeout(()=>$('note').style.opacity=1,150);document.querySelector('.win').scrollIntoView({behavior:'smooth',block:'nearest'});makeLink()};
