@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { allowMediaUpload } from '../../lib/abuse.js';
 
 // Хранит голосовые (audio/*) и фото (image/jpeg) для открыток.
 const LIMITS = { audio: 600 * 1024, image: 900 * 1024 };
@@ -10,6 +11,7 @@ export default async (req) => {
   if (req.method === 'POST') {
     const type = (req.headers.get('content-type') || '').split(';')[0];
     if (!TYPES.test(type)) return new Response('Unsupported type', { status: 415 });
+    if (!(await allowMediaUpload(req.headers))) return new Response('Upload limit reached. Try again in an hour.', { status: 429 });
     const buf = await req.arrayBuffer();
     const max = LIMITS[type.split('/')[0]];
     if (buf.byteLength === 0 || buf.byteLength > max) {
