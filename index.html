@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="2.3.0">
+<meta name="version" content="2.3.2">
 <meta name="description" content="Создай милую открытку с именем, запиской, музыкой, фото и голосовым сообщением и отправь её по ссылке.">
 <meta name="theme-color" content="#d90429">
 <meta property="og:type" content="website">
@@ -123,6 +123,7 @@ body.gift .stk{cursor:default}
 #yes{background:var(--red);color:var(--on);font-size:18px}#no{background:transparent;color:var(--red);transition:transform .25s}
 .mine{margin-top:22px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel)}.mine[hidden]{display:none}.mine summary{cursor:pointer;font-weight:700}
 .mi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.mi span{flex:1;min-width:140px;font-size:14px}.mi small{display:block;color:var(--mute)}
+.mi small.st{color:var(--red);font-weight:600;margin-top:3px}
 .mi button,.mi a{padding:7px 12px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;font:600 13px Manrope,sans-serif;cursor:pointer;text-decoration:none}.mi .del,#delc{color:var(--red);border-color:var(--red)}
 #vp,#mus{width:100%;margin-bottom:8px;padding:11px;border:1px solid var(--red);background:transparent;color:var(--red);border-radius:10px;font:700 14px Manrope,sans-serif;cursor:pointer}
 #rain span{position:fixed;top:-40px;z-index:50;color:var(--red);pointer-events:none;animation:fall linear forwards}
@@ -463,11 +464,14 @@ function removeMine(id){setMine(getMine().filter(x=>x.id!==id));renderMine()}
 async function delCard(e){if(!confirm('Удалить открытку «'+(e.name||'без имени')+'»? Ссылка перестанет открываться, фото и голос будут стёрты.'))return false;
  try{const r=await fetch('/api/cards?id='+e.id+'&key='+e.key,{method:'DELETE'});if(r.ok||r.status===404){removeMine(e.id);return true}alert('Не удалось удалить. Попробуй позже.')}catch(x){alert('Нет связи с сервером.')}return false}
 function renderMine(){const a=getMine(),box=$('mycards'),l=$('mylist');l.innerHTML='';box.hidden=!a.length;$('mysum').textContent='Мои открытки ('+a.length+')';
- a.forEach(e=>{const row=document.createElement('div');row.className='mi';const sp=document.createElement('span'),sm=document.createElement('small');sp.textContent=e.name||'Без имени';sm.textContent=(e.kind||'')+' · '+new Date(e.ts).toLocaleDateString('ru-RU');sp.appendChild(sm);row.appendChild(sp);
+ a.forEach(e=>{const row=document.createElement('div');row.className='mi';const sp=document.createElement('span'),sm=document.createElement('small');sp.textContent=e.name||'Без имени';sm.textContent=(e.kind||'')+' · '+new Date(e.ts).toLocaleDateString('ru-RU');sp.appendChild(sm);const st=document.createElement('small');st.className='st';st.dataset.id=e.id;sp.appendChild(st);row.appendChild(sp);
   const url=URL0+'#c-'+e.id,o=document.createElement('a');o.textContent='Открыть';o.href=url;o.target='_blank';o.rel='noopener';row.appendChild(o);
   const c=document.createElement('button');c.type='button';c.textContent='Копировать';c.onclick=async()=>{try{await navigator.clipboard.writeText(url);c.textContent='Скопировано'}catch(er){prompt('Скопируй ссылку',url)}};row.appendChild(c);
   if(e.key){const d=document.createElement('button');d.type='button';d.className='del';d.textContent='Удалить';d.onclick=()=>delCard(e);row.appendChild(d)}
-  l.appendChild(row)})}
+  l.appendChild(row)});if(box.open)refreshStats()}
+async function loadStat(el){try{const r=await fetch('/api/react?id='+el.dataset.id,{cache:'no-store'});if(!r.ok){el.textContent=r.status===404?'Открытка не найдена (возможно, удалена)':'';return}const j=await r.json();const rs=Object.entries(j.r||{}).map(([e,n])=>e+' '+n).join(' · ');el.textContent=(j.o?'Открыли: '+j.o+' '+pl(j.o,['раз','раза','раз']):'Пока не открывали')+(rs?' · '+rs:'')+(j.y?' · «Да» ♥':'')}catch(e){}}
+function refreshStats(){document.querySelectorAll('#mylist .st').forEach(loadStat)}
+$('mycards').ontoggle=()=>{if($('mycards').open)refreshStats()};setInterval(()=>{if(!$('mycards').hidden&&$('mycards').open)refreshStats()},20000);
 $('delc').onclick=()=>{const e=getMine().find(x=>link.endsWith('#c-'+x.id));if(e)delCard(e).then(ok=>{if(ok)$('share').hidden=true})};
 function showAsk(prev){const b=$('askbox');b.hidden=true;const q=prev?$('ask').value.trim():ASK;
  if(!q||(!prev&&(!document.body.classList.contains('gift')||document.body.classList.contains('prev'))))return;
