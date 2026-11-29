@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="2.3.2">
+<meta name="version" content="2.4.0">
 <meta name="description" content="Создай милую открытку с именем, запиской, музыкой, фото и голосовым сообщением и отправь её по ссылке.">
 <meta name="theme-color" content="#d90429">
 <meta property="og:type" content="website">
@@ -131,28 +131,43 @@ body.gift .stk{cursor:default}
 @media (max-width:860px){.grid{grid-template-columns:1fr}.win{position:static;order:-1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
-/* Animated particle heart — subtle decoration in the intro */
-.heart-universe{height:164px;max-width:460px;position:relative;margin:2px 0 20px;overflow:hidden;border-radius:18px;isolation:isolate;background:radial-gradient(ellipse at 50% 52%,rgba(217,4,41,.075),transparent 68%)}
-.heart-universe canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto}
-.heart-caption{position:absolute;right:12px;bottom:8px;color:var(--mute);font:10px 'JetBrains Mono',monospace;letter-spacing:.08em;opacity:.72}
-@media(max-width:700px){.heart-universe{height:148px;margin-bottom:16px}}
-@media(prefers-reduced-motion:reduce){.heart-universe canvas{opacity:.9}}
+/* «Немного магии»: спиральный тоннель из слов, который собирается в объёмное сердце */
+.heart-universe{height:220px;max-width:460px;position:relative;margin:2px 0 20px;overflow:hidden;border-radius:18px;isolation:isolate;cursor:pointer;background:radial-gradient(ellipse at 50% 50%,#2b0510 0%,#120207 55%,#070103 100%);border:1px solid rgba(255,59,87,.28);box-shadow:0 14px 40px -22px rgba(217,4,41,.75);-webkit-tap-highlight-color:transparent;transition:transform .25s,box-shadow .25s}
+.heart-universe:hover{transform:translateY(-1px);box-shadow:0 18px 44px -20px rgba(217,4,41,.9)}
+.heart-universe:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.heart-universe canvas{position:absolute;inset:0;width:100%;height:100%}
+.heart-caption{position:absolute;left:12px;top:10px;color:rgba(255,200,208,.85);text-shadow:0 0 6px #000,0 0 2px #000;font:10px 'JetBrains Mono',monospace;letter-spacing:.08em;pointer-events:none}
+.heart-tap{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);margin:0;padding:7px 13px;border-radius:999px;background:rgba(8,1,4,.62);border:1px solid rgba(255,59,87,.38);color:#ffd6dc;font:700 9.5px/1 Manrope,sans-serif;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;pointer-events:none;animation:magicTap 2.6s ease-in-out infinite}
+@keyframes magicTap{50%{box-shadow:0 0 18px rgba(255,59,87,.45);color:#fff}}
+@media(max-width:700px){.heart-universe{height:200px;margin-bottom:16px}.heart-tap{font-size:8.5px;letter-spacing:.14em}}
+.magic-ov{position:fixed;inset:0;z-index:1000;background:radial-gradient(ellipse at 50% 50%,#1a0309 0%,#050102 60%,#000 100%);opacity:0;transition:opacity .45s ease;overscroll-behavior:contain}
+.magic-ov[hidden]{display:none}.magic-ov.on{opacity:1}
+.magic-ov canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.magic-ov.heart canvas{cursor:grab}.magic-ov canvas.drag{cursor:grabbing}
+.magic-ov button{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));border:1px solid rgba(255,59,87,.45);background:rgba(20,3,8,.62);color:#ffd6dc;cursor:pointer;font:700 14px Manrope,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.magic-ov button:hover{background:rgba(255,59,87,.22)}.magic-ov button:focus-visible{outline:2px solid #ff3b57;outline-offset:2px}
+.magic-x{right:14px;width:42px;height:42px;border-radius:50%;font-size:17px!important}
+.magic-again{left:14px;height:42px;padding:0 16px;border-radius:999px}.magic-again[hidden]{display:none}
+.magic-hint{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom,0px));margin:0;padding:0 18px;text-align:center;color:rgba(255,214,220,.88);font:700 11px/1.6 Manrope,sans-serif;letter-spacing:.28em;text-transform:uppercase;pointer-events:none;transition:opacity .6s;text-shadow:0 0 12px rgba(255,40,80,.6)}
+.magic-hint.off{opacity:0}
+html.magic-lock,html.magic-lock body{overflow:hidden}
 </style>
 <script src="qrcode.js"></script>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <div class="brand"><b>♥</b> / я люблю тебя<span class="ver">v2.3</span></div>
+  <div class="brand"><b>♥</b> / я люблю тебя<span class="ver">v2.4</span></div>
   <button id="theme" type="button" aria-label="Сменить тему"><i></i><span id="tl">Тема</span></button>
 </header>
 <div class="grid">
   <main>
     <h1>Немного кода.<em>Много любви.</em></h1>
     <p class="lead">Для человека, которому хочется улыбнуться. Выбери открытку, впиши имя и пару тёплых слов — подарок готов.</p>
-    <div class="heart-universe" aria-hidden="true">
-      <canvas id="heart-universe-canvas"></canvas>
-      <span class="heart-caption">немного магии для тебя</span>
+    <div class="heart-universe" id="heart-universe" role="button" tabindex="0" aria-label="Немного магии для тебя: открыть анимацию «Я люблю тебя»">
+      <canvas id="heart-universe-canvas" aria-hidden="true"></canvas>
+      <span class="heart-caption" aria-hidden="true">немного магии для тебя</span>
+      <p class="heart-tap" aria-hidden="true">✦ коснись, чтобы начать путешествие</p>
     </div>
     <div class="lab">Что подарим?</div>
     <div class="types" id="types"></div>
@@ -489,102 +504,315 @@ label();pick(TYPES[0]);look();route();addEventListener('hashchange',route);
 </script>
 
 <script>
+/* «Немного магии»: спиральный тоннель из фраз «Я люблю тебя» / «I love you».
+   По нажатию слова слетаются в объёмное сердце, которое можно вращать. */
 (() => {
-  const canvas = document.getElementById('heart-universe-canvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  const host = document.getElementById('heart-universe');
+  const miniCanvas = document.getElementById('heart-universe-canvas');
+  if (!host || !miniCanvas || !miniCanvas.getContext) return;
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const touch = matchMedia('(hover: none)').matches;
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let width = 1, height = 1, frame = 0, start = 0;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-  const heartX = t => 16 * Math.pow(Math.sin(t), 3);
-  const heartY = t => 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
-  const curve = [];
-  let total = 0, px = heartX(0), py = heartY(0);
-  for (let i = 0; i <= 1600; i++) {
-    const t = i / 1600 * TAU, x = heartX(t), y = heartY(t);
-    if (i) total += Math.hypot(x - px, y - py);
-    curve.push({x, y, len: total}); px = x; py = y;
+  const PHRASES = ['Я люблю тебя', 'I love you'];
+  const COLORS = ['#ff2d4f', '#ff4562', '#ff7088', '#ffb0bd'];
+  const COLOR_WEIGHTS = [.38, .3, .2, .12];
+  const FONT_PX = 44, PAD = 14;
+  const NEAR = .3, FAR = 14, TWIST = .42, SPIN = .22;
+  const HEART_SCALE = 1.32, HEART_DIST = 3.6, FORM_TIME = 1.7;
+  const HINTS = {
+    start: touch ? 'Коснись экрана, чтобы начать путешествие' : 'Нажми на экран, чтобы начать путешествие',
+    drag: touch ? 'Потяни экран, чтобы вращать сердце' : 'Потяни мышью, чтобы вращать сердце'
+  };
+
+  // Слова заранее рисуются в маленькие холсты, чтобы кадр состоял только из drawImage.
+  let sprites = [];
+  function buildSprites() {
+    sprites = PHRASES.map(text => COLORS.map(color => {
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      const font = `700 ${FONT_PX}px Manrope, "Segoe UI", system-ui, sans-serif`;
+      g.font = font;
+      c.width = Math.ceil(g.measureText(text).width) + PAD * 2;
+      c.height = FONT_PX + PAD * 2;
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color;
+      g.shadowColor = 'rgba(255,30,70,.95)'; g.shadowBlur = 12;
+      g.fillText(text, c.width / 2, c.height / 2 + 2);
+      g.shadowBlur = 0;
+      g.fillText(text, c.width / 2, c.height / 2 + 2);
+      return c;
+    }));
   }
-  function pointAt(distance) {
-    let lo = 0, hi = curve.length - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (curve[mid].len < distance) lo = mid + 1; else hi = mid; }
-    return curve[lo];
+  buildSprites();
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load(`700 ${FONT_PX}px Manrope`, 'Я люблю тебя I love you'), document.fonts.ready])
+      .then(() => { buildSprites(); kick(); }).catch(() => {});
   }
 
-  const lights = [];
-  // Bright, closely spaced lights define the heart silhouette.
-  for (let i = 0; i < 380; i++) {
-    const p = pointAt(((i + Math.random() * .7) / 380) * total);
-    const k = rnd(.955, 1.015);
-    lights.push({x:p.x*k,y:p.y*k,size:rnd(1.5,2.6),alpha:rnd(.75,1),drift:rnd(.05,.25),phase:rnd(0,TAU),warm:Math.random()<.18});
-  }
-  // A second inner contour makes the heart look fuller.
-  for (let i = 0; i < 220; i++) {
-    const p = pointAt(Math.random() * total), k = rnd(.86,.95);
-    lights.push({x:p.x*k,y:p.y*k,size:rnd(1.1,2),alpha:rnd(.5,.8),drift:rnd(.1,.35),phase:rnd(0,TAU),warm:false});
-  }
-  // Interior lights are biased toward the center for a denser glowing core.
-  for (let i = 0; i < 420; i++) {
-    const t = Math.random() * TAU;
-    const radius = Math.pow(Math.random(), 1.65) * .86;
-    lights.push({x:heartX(t)*radius,y:heartY(t)*radius,size:rnd(.9,2.1),alpha:rnd(.34,.78),drift:rnd(.12,.48),phase:rnd(0,TAU),warm:Math.random()<.14});
+  function pickColor() {
+    let r = Math.random();
+    for (let i = 0; i < COLOR_WEIGHTS.length; i++) { r -= COLOR_WEIGHTS[i]; if (r <= 0) return i; }
+    return 0;
   }
 
-  const dust = Array.from({length:68},()=>({x:Math.random(),y:Math.random(),r:rnd(.4,1.5),phase:rnd(0,TAU)}));
-  const fireflies = Array.from({length:46},(_,i)=>({side:i%2?1:-1,u:Math.random(),v:Math.random(),speed:rnd(.025,.07),swayX:rnd(.06,.18),swayY:rnd(4,10),fx:rnd(.35,.9),fy:rnd(.4,1.1),size:rnd(1.3,2.8),phase:rnd(0,TAU),blink:rnd(1.2,3),warm:Math.random()<.35}));
-
-  function makeSprite(core, mid) {
-    const c=document.createElement('canvas'); c.width=c.height=48;
-    const g=c.getContext('2d'), grad=g.createRadialGradient(24,24,0,24,24,24);
-    grad.addColorStop(0,core); grad.addColorStop(.16,mid); grad.addColorStop(.38,'rgba(230,20,55,.32)'); grad.addColorStop(1,'rgba(217,4,41,0)');
-    g.fillStyle=grad; g.fillRect(0,0,48,48); return c;
+  // Классическое неявное уравнение 3D-сердца: точки внутри и у поверхности.
+  const heartF = (x, y, z) => { const a = x * x + 2.25 * y * y + z * z - 1; return a * a * a - x * x * z * z * z - .1125 * y * y * z * z * z; };
+  function heartPoint() {
+    for (;;) {
+      const x = rnd(-1.25, 1.25), y = rnd(-.85, .85), z = rnd(-1.15, 1.3);
+      if (heartF(x, y, z) > 0) continue;
+      const shell = heartF(x * 1.06, y * 1.06, z * 1.06) > 0;
+      if (!shell && Math.random() > .14) continue;
+      const zn = z - .32 * Math.exp(-x * x * 9) * Math.max(0, z - .15); // глубже ямка между половинками
+      return { x, y: -(zn - .12), z: y };
+    }
   }
-  const sprite=makeSprite('rgba(255,210,215,1)','rgba(240,30,65,1)');
-  const warmSprite=makeSprite('rgba(255,240,220,1)','rgba(255,90,110,1)');
 
-  function resize() {
-    const rect=canvas.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
-    width=Math.max(1,rect.width); height=Math.max(1,rect.height);
-    canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-  }
-  const observer=new ResizeObserver(resize); observer.observe(canvas); resize();
-  function glow(img,x,y,r,a) { if(a<=.01)return; ctx.globalAlpha=Math.min(1,a); const d=r*7; ctx.drawImage(img,x-d/2,y-d/2,d,d); }
-
-  function draw(now) {
-    if (!canvas.offsetParent) { if(!reduceMotion) frame=requestAnimationFrame(draw); return; }
-    if(!start)start=now;
-    const time=reduceMotion?0:(now-start)/1000;
-    ctx.clearRect(0,0,width,height);
-    const beat=reduceMotion?0:Math.pow(Math.max(0,Math.sin(time*2.4)),6)*.045+Math.pow(Math.max(0,Math.sin(time*2.4-.55)),8)*.025;
-    const scale=Math.min(width/40,(height-14)/31)*(1+beat);
-    const cx=width*.5, cy=height*.49;
-
-    dust.forEach(p=>{const a=.18+(Math.sin(time*1.2+p.phase)+1)*.17;ctx.beginPath();ctx.fillStyle=`rgba(217,4,41,${a})`;ctx.arc(p.x*width,p.y*height,p.r,0,TAU);ctx.fill()});
-    const half=17*scale+10, zone=Math.max(24,cx-half-6);
-    fireflies.forEach(f=>{
-      const v=((f.v-time*f.speed)%1+1)%1, u=Math.min(1,Math.max(0,f.u+Math.sin(time*f.fx+f.phase)*f.swayX));
-      const x=f.side<0?6+u*zone:width-6-u*zone;
-      const y=v*(height+20)-10+Math.sin(time*f.fy+f.phase)*f.swayY;
-      const fade=Math.min(1,v*5,(1-v)*5), blink=reduceMotion?.8:.35+.65*Math.pow((Math.sin(time*f.blink+f.phase)+1)/2,2);
-      glow(f.warm?warmSprite:sprite,x,y,f.size,blink*fade*.9);
+  function createScene(canvas, opt) {
+    const ctx = canvas.getContext('2d');
+    let w = 1, h = 1, f = 1;
+    const words = Array.from({ length: opt.count }, (_, i) => {
+      const p = heartPoint();
+      return { t: i % 2, c: pickColor(), arm: i % 2, th: rnd(-.75, .75), r: rnd(.8, 1.3), z: rnd(NEAR, FAR),
+        s: rnd(.1, .14), hs: rnd(.042, .072), hx: p.x, hy: p.y, hz: p.z, d: 0, sw: rnd(1.6, 3.4), p0: null };
     });
-    lights.forEach(p=>{
-      const wx=reduceMotion?0:Math.sin(time*1.1+p.phase)*p.drift;
-      const wy=reduceMotion?0:Math.cos(time*.9+p.phase)*p.drift;
-      const x=cx+p.x*scale+wx, y=cy-p.y*scale+wy;
-      const flicker=reduceMotion?1:.78+.22*Math.sin(time*2.1+p.phase);
-      glow(p.warm?warmSprite:sprite,x,y,p.size,p.alpha*flicker*(1+beat*4));
-    });
-    ctx.globalAlpha=1;
-    if(!reduceMotion)frame=requestAnimationFrame(draw);
+    const stars = Array.from({ length: opt.stars }, () => ({ x: Math.random(), y: Math.random(), r: rnd(.4, 1.4), p: rnd(0, TAU), s: rnd(.6, 1.8) }));
+    const st = { phase: 'vortex', time: 0, formT: 0, yaw: 0, pitch: -.08, vYaw: 0, vPitch: 0, dragging: false, pulse: 0, idle: 9 };
+
+    function resize() {
+      const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+      w = Math.max(1, r.width); h = Math.max(1, r.height);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      f = Math.min(w * 1.05, h * .85);
+    }
+
+    function vortexPos(q) {
+      const a = q.arm * Math.PI + q.th + q.z * TWIST + st.time * SPIN;
+      return [Math.cos(a) * q.r, Math.sin(a) * q.r, q.z];
+    }
+    function vortexAlpha(z) { return .92 * clamp((FAR - z) / 2.5, 0, 1) * clamp((z - NEAR) / .6, 0, 1); }
+
+    function heartPos(q, beat) {
+      const k = HEART_SCALE * (1 + beat);
+      let x = q.hx * k, y = q.hy * k, z = q.hz * k;
+      const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+      const x1 = x * cy + z * sy; z = -x * sy + z * cy; x = x1;
+      const cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+      const y1 = y * cp - z * sp; z = y * sp + z * cp; y = y1;
+      return [x, y, z + HEART_DIST];
+    }
+    function heartAlpha(z) { return .4 + .6 * clamp(1 - ((z - HEART_DIST) / (HEART_SCALE * 1.3) + 1) / 2, 0, 1); }
+
+    function drawWord(q, x, y, z, size, alpha) {
+      if (z < .08 || alpha <= .02) return;
+      const sc = f / z, px = Math.min(size * sc, opt.maxPx);
+      if (px < 1.1) return;
+      const sp = sprites[q.t][q.c], k = px / FONT_PX, dw = sp.width * k, dh = sp.height * k;
+      const sx = w / 2 + x * sc - dw / 2, sy = h / 2 + y * sc - dh / 2;
+      if (sx > w || sy > h || sx + dw < 0 || sy + dh < 0) return;
+      ctx.globalAlpha = alpha > 1 ? 1 : alpha;
+      ctx.drawImage(sp, sx, sy, dw, dh);
+    }
+
+    function frame(dt) {
+      st.time += dt;
+      const T = st.time;
+      st.pulse = Math.max(0, st.pulse - dt * 1.4);
+      const beat = (reduce ? 0 : Math.pow(Math.max(0, Math.sin(T * 2.4)), 6) * .05 + Math.pow(Math.max(0, Math.sin(T * 2.4 - .55)), 8) * .03) + st.pulse * .14;
+
+      if (st.phase === 'forming') {
+        st.formT += dt;
+        if (st.formT > FORM_TIME + 1) { st.phase = 'heart'; opt.onPhase && opt.onPhase('heart'); }
+      }
+      if (st.phase !== 'vortex' && !st.dragging) {
+        // После броска сердце докручивается по инерции, затем мягко покачивается анфас.
+        st.idle += dt;
+        st.yaw += st.vYaw * dt;
+        st.pitch = clamp(st.pitch + st.vPitch * dt, -1.1, 1.1);
+        st.vYaw *= Math.pow(.12, dt); st.vPitch *= Math.pow(.04, dt);
+        if (st.idle > 1.8 && !reduce) {
+          const k = Math.min(1, dt * .9 * Math.min(1, (st.idle - 1.8) / 2));
+          st.yaw += (Math.round(st.yaw / TAU) * TAU + Math.sin(T * .55) * .55 - st.yaw) * k;
+          st.pitch += (-.08 + Math.sin(T * .4) * .08 - st.pitch) * k;
+        }
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+
+      for (const s of stars) {
+        ctx.globalAlpha = .25 + .45 * (Math.sin(T * s.s + s.p) + 1) / 2;
+        ctx.fillStyle = '#ff8fa3';
+        ctx.beginPath(); ctx.arc(s.x * w, s.y * h, s.r, 0, TAU); ctx.fill();
+      }
+
+      let formed = 0;
+      if (st.phase === 'vortex') {
+        const speed = reduce ? 0 : opt.speed;
+        for (const q of words) {
+          q.z -= speed * dt;
+          if (q.z < NEAR) { q.z += FAR - NEAR; q.th = rnd(-.75, .75); }
+          const p = vortexPos(q);
+          drawWord(q, p[0], p[1], p[2], q.s, vortexAlpha(q.z));
+        }
+      } else {
+        formed = st.phase === 'heart' ? 1 : clamp((st.formT - .6) / FORM_TIME, 0, 1);
+        // Светящееся ядро сердца, пульсирует вместе с ним.
+        const R = f * HEART_SCALE * 1.15 / HEART_DIST * (1 + beat);
+        const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, R);
+        g.addColorStop(0, 'rgba(255,80,110,.5)'); g.addColorStop(.35, 'rgba(217,4,41,.22)'); g.addColorStop(1, 'rgba(217,4,41,0)');
+        ctx.globalAlpha = formed * (.7 + beat * 4);
+        ctx.fillStyle = g; ctx.fillRect(w / 2 - R, h / 2 - R, R * 2, R * 2);
+
+        for (const q of words) {
+          const H = heartPos(q, beat);
+          const e = st.phase === 'heart' ? 1 : ease(clamp((st.formT - q.d) / FORM_TIME, 0, 1));
+          if (e >= 1) { drawWord(q, H[0], H[1], H[2], q.hs, heartAlpha(H[2])); continue; }
+          const P = q.p0;
+          let x = P[0] + (H[0] - P[0]) * e, y = P[1] + (H[1] - P[1]) * e;
+          const z = P[2] + (H[2] - P[2]) * e;
+          const a = (1 - e) * q.sw, ca = Math.cos(a), sa = Math.sin(a);
+          const x1 = x * ca - y * sa; y = x * sa + y * ca; x = x1;
+          drawWord(q, x, y, z, q.s + (q.hs - q.s) * e, vortexAlpha(P[2]) * (1 - e) + heartAlpha(H[2]) * e);
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+
+    return {
+      resize, frame,
+      get phase() { return st.phase; },
+      form(instant) {
+        if (st.phase !== 'vortex') return;
+        for (const q of words) { q.p0 = vortexPos(q); q.d = clamp(q.z / FAR, 0, 1) * .75 + rnd(0, .3); }
+        st.phase = 'forming'; st.formT = instant ? 99 : 0; st.yaw = -.6; st.pitch = -.08; st.vYaw = .9; st.vPitch = 0; st.idle = 0;
+        opt.onPhase && opt.onPhase('forming');
+      },
+      reset() {
+        st.phase = 'vortex'; st.formT = 0; st.time = 0;
+        for (const q of words) { q.z = rnd(NEAR, FAR); q.p0 = null; }
+        opt.onPhase && opt.onPhase('vortex');
+      },
+      drag(on) { st.dragging = on; st.idle = 0; if (on) { st.vYaw = 0; st.vPitch = 0; } },
+      rotate(dx, dy) {
+        st.yaw += dx * .008; st.pitch = clamp(st.pitch + dy * .006, -1.1, 1.1);
+        st.vYaw = dx * .45; st.vPitch = dy * .3; st.idle = 0;
+      },
+      pulse() { st.pulse = 1; }
+    };
   }
-  if(reduceMotion)draw(0); else frame=requestAnimationFrame(draw);
-  window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);observer.disconnect()},{once:true});
+
+  // Маленький тоннель в карточке на главной.
+  const mini = createScene(miniCanvas, { count: 240, stars: 34, speed: 1.1, maxPx: 40 });
+  let big = null, ov = null, cv = null, hint = null, again = null, xBtn = null;
+  let open = false, inView = true, raf = 0, last = 0, closeTimer = 0;
+
+  function loop(now) {
+    raf = 0;
+    const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60;
+    last = now;
+    let keep = false;
+    if (open && big) { big.frame(dt); keep = true; }
+    else if (inView && !document.hidden) { mini.frame(reduce ? 0 : dt); keep = !reduce; }
+    if (keep) raf = requestAnimationFrame(loop); else last = 0;
+  }
+  function kick() { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } }
+
+  new ResizeObserver(() => { mini.resize(); kick(); }).observe(miniCanvas);
+  mini.resize();
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => { inView = es[es.length - 1].isIntersecting; kick(); }).observe(host);
+  document.addEventListener('visibilitychange', kick);
+
+  function setHint(text) {
+    if (!text) { hint.classList.add('off'); return; }
+    hint.textContent = text; hint.classList.remove('off');
+  }
+
+  function buildOverlay() {
+    ov = document.createElement('div');
+    ov.className = 'magic-ov'; ov.hidden = true;
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Немного магии для тебя');
+    ov.innerHTML = '<canvas aria-hidden="true"></canvas><button type="button" class="magic-again" hidden>↺ Ещё раз</button><button type="button" class="magic-x" aria-label="Закрыть">✕</button><p class="magic-hint" aria-live="polite"></p>';
+    document.body.appendChild(ov);
+    cv = ov.querySelector('canvas'); hint = ov.querySelector('.magic-hint');
+    again = ov.querySelector('.magic-again'); xBtn = ov.querySelector('.magic-x');
+    const count = innerWidth * innerHeight > 500000 ? 720 : 500;
+    big = createScene(cv, { count, stars: 90, speed: 1.6, maxPx: 96, onPhase(p) {
+      ov.classList.toggle('heart', p !== 'vortex');
+      again.hidden = p !== 'heart';
+      setHint(p === 'vortex' ? HINTS.start : p === 'heart' ? HINTS.drag : '');
+    } });
+    new ResizeObserver(() => { big.resize(); }).observe(cv);
+
+    let down = null;
+    cv.addEventListener('pointerdown', e => {
+      down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0 };
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      if (big.phase !== 'vortex') { big.drag(true); cv.classList.add('drag'); }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - down.lx, dy = e.clientY - down.ly;
+      down.lx = e.clientX; down.ly = e.clientY; down.moved += Math.abs(dx) + Math.abs(dy);
+      if (big.phase !== 'vortex') { big.rotate(dx, dy); if (big.phase === 'heart' && down.moved > 8) setHint(''); }
+    });
+    const release = (e, cancelled) => {
+      if (!down) return;
+      const tap = !cancelled && down.moved < 8 && performance.now() - down.t < 500;
+      down = null; big.drag(false); cv.classList.remove('drag');
+      if (tap) { if (big.phase === 'vortex') big.form(reduce); else big.pulse(); }
+    };
+    cv.addEventListener('pointerup', e => release(e, false));
+    cv.addEventListener('pointercancel', e => release(e, true));
+    xBtn.addEventListener('click', closeMagic);
+    again.addEventListener('click', () => { big.reset(); ov.focus({ preventScroll: true }); });
+    document.addEventListener('keydown', e => {
+      if (!open || !ov.classList.contains('on')) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeMagic(); }
+      else if ((e.key === 'Enter' || e.key === ' ') && (e.target === ov || e.target === document.body)) { e.preventDefault(); if (big.phase === 'vortex') big.form(reduce); else big.pulse(); }
+      else if (e.key.startsWith('Arrow') && big.phase !== 'vortex') {
+        e.preventDefault();
+        const dx = e.key === 'ArrowLeft' ? -24 : e.key === 'ArrowRight' ? 24 : 0, dy = e.key === 'ArrowUp' ? -24 : e.key === 'ArrowDown' ? 24 : 0;
+        big.rotate(dx, dy);
+      } else if (e.key === 'Tab') {
+        const items = [again, xBtn].filter(b => !b.hidden);
+        const i = items.indexOf(document.activeElement);
+        e.preventDefault();
+        items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length].focus();
+      }
+    });
+    ov.tabIndex = -1;
+  }
+
+  function openMagic() {
+    if (!ov) buildOverlay();
+    clearTimeout(closeTimer);
+    ov.hidden = false; open = true;
+    document.documentElement.classList.add('magic-lock');
+    big.resize(); big.reset();
+    requestAnimationFrame(() => ov.classList.add('on'));
+    ov.focus({ preventScroll: true });
+    kick();
+  }
+  function closeMagic() {
+    if (!ov || !open) return;
+    clearTimeout(closeTimer);
+    ov.classList.remove('on');
+    document.documentElement.classList.remove('magic-lock');
+    closeTimer = setTimeout(() => { ov.hidden = true; open = false; kick(); host.focus({ preventScroll: true }); }, 450);
+  }
+
+  host.addEventListener('click', openMagic);
+  host.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMagic(); } });
+  window.addEventListener('pagehide', () => cancelAnimationFrame(raf), { once: true });
+  kick();
 })();
 </script>
 </body>
