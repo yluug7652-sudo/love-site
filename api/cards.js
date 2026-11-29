@@ -64,7 +64,7 @@ export default wrap(async (req, res) => {
     if (!data) return send(res, 404, 'Not found');
     const kh = await r.get('ck:' + id);
     if (!kh || kh !== sha(key)) return send(res, 403, 'Forbidden');
-    const keys = [...mediaIds(data).map((m) => 'm:' + m), 'r:' + id, 'c:' + id, 'ck:' + id];
+    const keys = [...mediaIds(data).map((m) => 'm:' + m), 'r:' + id, 'rm:' + id, 'c:' + id, 'ck:' + id];
     await r.del(...keys);
     return send(res, 200, { ok: true });
   }
