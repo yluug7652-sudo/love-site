@@ -291,9 +291,9 @@ async function buildLink(){if(vUp)await vUp;await Promise.all(PHO.map(p=>p.up));
    if(!result||!/^[a-f0-9]{9}$/.test(result.id)) throw new Error('Некорректный ответ');
    link=URL0+'#c-'+result.id;LASTKEY=(typeof result.key==='string'&&/^[a-f0-9]{24}$/.test(result.key))?result.key:'';
  } catch(err) {
-   // Keep old self-contained links as a fallback if the site is not deployed on Netlify.
+   // Keep old self-contained links as a fallback if the storage is not connected.
    link=URL0+'#g-'+encoded;LASTKEY='';
-   $('shr').innerHTML='<span style="color:var(--mute);font-size:12px">Короткая ссылка будет доступна после публикации на Netlify. Пока создана длинная резервная ссылка.</span>';
+   $('shr').innerHTML='<span style="color:var(--mute);font-size:12px">Короткая ссылка пока недоступна (проверь, что на сайте подключено хранилище). Создана длинная резервная ссылка.</span>';
  }
  $('lk').value=link;const u=encodeURIComponent(link),tx=encodeURIComponent('Открытка для тебя ♥');
  if(!link.includes('#g-')) $('shr').innerHTML='<a target="_blank" rel="noopener" href="https://t.me/share/url?url='+u+'&text='+tx+'">Telegram</a><a target="_blank" rel="noopener" href="https://wa.me/?text='+tx+'%20'+u+'">WhatsApp</a><a target="_blank" rel="noopener" href="https://vk.com/share.php?url='+u+'">ВКонтакте</a><a href="sms:?&body='+tx+'%20'+u+'">SMS</a>';
@@ -354,7 +354,7 @@ $('vr').onclick=async()=>{
   rec=new MediaRecorder(st,mt?{mimeType:mt,audioBitsPerSecond:24000}:{audioBitsPerSecond:24000});
   const ch=[];rec.ondataavailable=e=>ch.push(e.data);
   rec.onstop=()=>{clearInterval(vTimer);st.getTracks().forEach(t=>t.stop());$('vr').textContent='● Записать заново';vBlob=new Blob(ch,{type:(rec.mimeType||'audio/webm').split(';')[0]});$('vpv').hidden=false;$('vd').hidden=false;vs.textContent='Загружаю…';vId='';
-   vUp=(async()=>{try{const r=await fetch('/api/voice',{method:'POST',headers:{'content-type':vBlob.type},body:vBlob});if(!r.ok)throw 0;vId=(await r.json()).id;vs.textContent='Голос сохранён ✓'}catch(e){vId='';vs.textContent='Не удалось сохранить голос. Он работает только на сайте, выложенном на Netlify.'}})()};
+   vUp=(async()=>{try{const r=await fetch('/api/voice',{method:'POST',headers:{'content-type':vBlob.type},body:vBlob});if(!r.ok)throw 0;vId=(await r.json()).id;vs.textContent='Голос сохранён ✓'}catch(e){vId='';vs.textContent='Не удалось сохранить голос. Попробуй ещё раз позже.'}})()};
   rec.start();let n=15;$('vr').textContent='■ Стоп (15)';vs.textContent='Идёт запись…';
   vTimer=setInterval(()=>{n--;$('vr').textContent='■ Стоп ('+n+')';if(n<=0&&rec.state==='recording')rec.stop()},1000)
  }catch(e){vs.textContent='Нет доступа к микрофону'}};
@@ -367,10 +367,10 @@ SG.bday={ms:260,v:[.11],t:[[[60,1],[60,1],[62,2],[60,2],[65,2],[64,4],[60,1],[60
 SG.ode={ms:250,v:[.11],t:[[[64,2],[64,2],[65,2],[67,2],[67,2],[65,2],[64,2],[62,2],[60,2],[60,2],[62,2],[64,2],[64,3],[62,1],[62,4],[64,2],[64,2],[65,2],[67,2],[67,2],[65,2],[64,2],[62,2],[60,2],[60,2],[62,2],[64,2],[62,3],[60,1],[60,4]]]};
 SG.jingle.t.push([[48,4],[43,4],[48,4],[43,4],[48,4],[43,4],[48,4],[43,4],[53,4],[53,4],[48,4],[48,4],[43,4],[43,4],[48,8]]);SG.jingle.v.push(.07);
 function renderGal(){const g=$('gal'),pv=document.body.classList.contains('prev'),gift=document.body.classList.contains('gift')&&!pv;g.innerHTML='';const src=gift?GAL.map(id=>'/api/media?id='+id):PHO.map(p=>p.url);g.hidden=!src.length;src.forEach((u,i)=>{const w=document.createElement('div');w.className='ph';const im=new Image();im.src=u;im.alt='Фото';w.appendChild(im);if(!gift&&!pv){const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Убрать фото');x.onclick=()=>{PHO.splice(i,1);renderGal()};w.appendChild(x)}g.appendChild(w)})}
-function shrink(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
+function shrink(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const go=q=>c.toBlob(b=>{if(!b)return no();if(b.size>500*1024&&q>.45)return go(q-.15);ok(b)},'image/jpeg',q);go(.82)};im.onerror=no;im.src=URL.createObjectURL(f)})}
 $('pb').onclick=()=>$('pf').click();
 $('pf').onchange=async e=>{const fs=[...e.target.files].slice(0,3-PHO.length);e.target.value='';if(!fs.length){$('ps').textContent='Максимум 3 фото';return}
- for(const f of fs){const o={id:'',url:''};PHO.push(o);try{const b=await shrink(f);o.url=URL.createObjectURL(b);renderGal();$('ps').textContent='Загружаю фото…';o.up=fetch('/api/media',{method:'POST',headers:{'content-type':'image/jpeg'},body:b}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{o.id=j.id;$('ps').textContent='Фото сохранено ✓'}).catch(()=>{o.id='';$('ps').textContent='Не удалось сохранить фото. Оно работает только на сайте, выложенном на Netlify.'})}catch(er){PHO.splice(PHO.indexOf(o),1);renderGal();$('ps').textContent='Не получилось открыть это фото'}}};
+ for(const f of fs){const o={id:'',url:''};PHO.push(o);try{const b=await shrink(f);o.url=URL.createObjectURL(b);renderGal();$('ps').textContent='Загружаю фото…';o.up=fetch('/api/media',{method:'POST',headers:{'content-type':'image/jpeg'},body:b}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{o.id=j.id;$('ps').textContent='Фото сохранено ✓'}).catch(()=>{o.id='';$('ps').textContent='Не удалось сохранить фото. Попробуй ещё раз позже.'})}catch(er){PHO.splice(PHO.indexOf(o),1);renderGal();$('ps').textContent='Не получилось открыть это фото'}}};
 let EXT=null,EXTG=null;
 function parseExt(u){u=(u||'').trim();let m;
  if(m=u.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist)\/([A-Za-z0-9]{22})/))return['sp',m[1]+'/'+m[2]];
