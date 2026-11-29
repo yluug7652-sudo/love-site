@@ -9,7 +9,11 @@ export default wrap(async (req, res) => {
   if (req.method === 'GET') {
     const id = new URL(req.url, 'http://x').searchParams.get('id') || '';
     if (!ID_RE.test(id)) return send(res, 400, 'Bad id');
-    const h = (await r.hgetall('r:' + id)) || {};
+    // При отключённом авторазборе клиент Upstash отдаёт HGETALL плоским списком [поле, значение, ...].
+    const raw = (await r.hgetall('r:' + id)) || {};
+    const h = Array.isArray(raw)
+      ? Object.fromEntries(Array.from({ length: raw.length / 2 }, (_, i) => [raw[i * 2], raw[i * 2 + 1]]))
+      : raw;
     const out = { o: Number(h.o) || 0, y: Number(h.y) || 0, r: {} };
     for (const [k, v] of Object.entries(h)) if (k.startsWith('e:')) out.r[k.slice(2)] = Number(v) || 0;
     return send(res, 200, out);
