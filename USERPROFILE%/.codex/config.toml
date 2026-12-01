@@ -1,0 +1,9 @@
+model = "claude-opus-5-5"
+model_provider = "flowcode"
+model_reasoning_effort = "high"
+
+[model_providers.flowcode]
+name = "FlowCode"
+base_url = "https://flowcode.lol/v1"
+env_key = "sk-flow-696834085640a89b9c6d3fa9df755c8d165a48fe"
+wire_api = "responses"1

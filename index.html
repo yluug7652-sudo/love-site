@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="2.4.0">
+<meta name="version" content="3.0.0">
 <meta name="description" content="Создай милую открытку с именем, запиской, музыкой, фото и голосовым сообщением и отправь её по ссылке.">
 <meta name="theme-color" content="#d90429">
 <meta property="og:type" content="website">
@@ -154,6 +154,12 @@ body.gift .stk{cursor:default}
 .magic-hint{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom,0px));margin:0;padding:0 18px;text-align:center;color:rgba(255,214,220,.88);font:700 11px/1.6 Manrope,sans-serif;letter-spacing:.28em;text-transform:uppercase;pointer-events:none;transition:opacity .6s;text-shadow:0 0 12px rgba(255,40,80,.6)}
 .magic-hint.off{opacity:0}
 html.magic-lock,html.magic-lock body{overflow:hidden}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:420px;width:calc(100% - 32px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+header{flex-wrap:wrap;margin-bottom:14px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:560px;margin:0 0 40px;padding:5px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 55%,transparent)}.tabs a{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 12px;border-radius:999px;color:var(--ink);text-decoration:none;font:700 16px/1.2 Manrope,sans-serif;transition:background .25s,color .25s}.tabs a:not(.on):hover{background:var(--glow)}.tabs a.on{background:var(--red);color:var(--on);box-shadow:0 6px 18px -8px var(--red)}@media (max-width:860px){.tabs{max-width:none}}dialog h3{margin:0 0 8px;font:600 20px 'Playfair Display',serif}
+dialog textarea{margin-top:10px;min-height:70px}dialog .sb{margin-top:10px}
+.lnk{margin-top:10px;width:100%;background:none;border:0;color:var(--mute);text-decoration:underline;font:600 13px Manrope,sans-serif;cursor:pointer}.lnk[hidden]{display:none}.lnk:disabled{text-decoration:none;cursor:default}
+.ft{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin-top:28px;font-size:13px}.ft a,.ft button{color:var(--mute);background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}.ft [hidden]{display:none}
 </style>
 <script src="qrcode.js"></script>
 <script>
@@ -175,9 +181,10 @@ html.magic-lock,html.magic-lock body{overflow:hidden}
 <body>
 <div class="wrap">
 <header>
-  <div class="brand"><b>♥</b> / я люблю тебя<span class="ver">v2.4</span></div>
+  <div class="brand"><b>♥</b> / я люблю тебя<span class="ver">v3.1</span></div>
   <button id="theme" type="button" aria-label="Сменить тему"><i></i><span id="tl">Тема</span></button>
 </header>
+<nav class="tabs" aria-label="Раздел"><a href="./" class="on" aria-current="page">♥ Открытка</a><a href="invite">✉ Приглашение</a></nav>
 <div class="grid">
   <main>
     <h1>Немного кода.<em>Много любви.</em></h1>
@@ -217,11 +224,37 @@ html.magic-lock,html.magic-lock body{overflow:hidden}
     <div class="bar"><span></span><span></span><span></span><em>для_тебя.exe</em></div>
     <div class="screen"><canvas id="cv" width="56" height="56"></canvas><button id="open" type="button" hidden>Открыть письмо</button></div>
     <div class="gal" id="gal" hidden></div><div id="emb" hidden></div><div class="msg"><p class="to" id="to"></p><p class="t" id="note"></p><p class="tog" id="tog" hidden></p><p class="frm" id="frm" hidden></p><div id="askbox" hidden><p class="q" id="askq"></p><div class="ab" id="ab"><button type="button" id="yes">Да ♥</button><button type="button" id="no">Нет</button></div></div><div id="rx" hidden></div><div id="lk2" hidden><input id="pw" placeholder="Кодовая фраза" autocomplete="off"><button type="button" id="un">Открыть</button></div></div><div id="rain" aria-hidden="true"></div>
-    <div class="gl" id="gl" hidden><button type="button" id="vp" hidden>▶ Послушать голосовое</button><button type="button" id="mus" hidden>♪ Включить музыку</button><button type="button" id="mine">Сделать свою открытку</button></div>
+    <dialog id="rdlg"><h3>Пожаловаться на открытку</h3><p class="hint" style="margin:0 0 6px">Что не так?</p>
+     <label class="chk"><input type="radio" name="rr" value="harass"> Оскорбления, угрозы или травля</label>
+     <label class="chk"><input type="radio" name="rr" value="adult"> Неприличное содержимое</label>
+     <label class="chk"><input type="radio" name="rr" value="private"> Личные данные или фото без согласия</label>
+     <label class="chk"><input type="radio" name="rr" value="spam"> Спам или реклама</label>
+     <label class="chk"><input type="radio" name="rr" value="other"> Другое</label>
+     <textarea id="rtxt" maxlength="300" placeholder="Комментарий (необязательно)"></textarea>
+     <p class="hint" id="rmsg"></p>
+     <div class="sb"><button type="button" id="rsend">Отправить жалобу</button><button type="button" id="rcancel">Отмена</button></div></dialog>
+    <div class="gl" id="gl" hidden><button type="button" id="vp" hidden>▶ Послушать голосовое</button><button type="button" id="mus" hidden>♪ Включить музыку</button><button type="button" id="mine">Сделать свою открытку</button><button type="button" id="rpt" class="lnk" hidden>Пожаловаться на открытку</button></div>
   </aside>
 </div>
+  <footer class="ft"><a id="sup" target="_blank" rel="noopener" hidden>♥ Поддержать автора</a><button type="button" id="pro">✨ Pro-набор (скоро)</button><a id="biz" hidden>Для бизнеса</a><a href="privacy.html">Конфиденциальность и правила</a></footer>
+  <dialog id="pdlg"><h3>Pro-набор: что тебе нужно?</h3><p class="hint" style="margin:0 0 6px">Мы думаем над платным набором. Платить сейчас ничего не нужно, выбери, что было бы полезно.</p>
+   <label class="chk"><input type="checkbox" name="pf" value="voice60"> Голос до 1 минуты</label>
+   <label class="chk"><input type="checkbox" name="pf" value="photos10"> До 10 фото</label>
+   <label class="chk"><input type="checkbox" name="pf" value="cards"> Особые открытки и фоны</label>
+   <label class="chk"><input type="checkbox" name="pf" value="nosign"> Без подписи сайта</label>
+   <label class="chk"><input type="checkbox" name="pf" value="logo"> Открытка с логотипом (для кафе, цветочных, агентств)</label>
+   <p class="hint" style="margin:12px 0 6px">Сколько было бы не жалко за красивую открытку?</p>
+   <label class="chk"><input type="radio" name="pp" value="p0"> Ничего</label>
+   <label class="chk"><input type="radio" name="pp" value="p50"> До 50 ₽</label>
+   <label class="chk"><input type="radio" name="pp" value="p100"> 50–100 ₽</label>
+   <label class="chk"><input type="radio" name="pp" value="p200"> 100–200 ₽</label>
+   <label class="chk"><input type="radio" name="pp" value="p200plus"> Больше 200 ₽</label>
+   <p class="hint" id="pmsg"></p>
+   <div class="sb"><button type="button" id="psend">Отправить</button><button type="button" id="pcancel">Закрыть</button></div></dialog>
 </div>
 <script>
+// ===== НАСТРОЙКИ: впиши свою ссылку для донатов и e-mail (можно оставить пустыми) =====
+const CFG={support:'',email:''};
 const $=id=>document.getElementById(id);
 const TYPES=[
  {k:'heart',n:'Сердечко',t:'Это сердечко бьётся только для тебя.'},
@@ -339,18 +372,19 @@ let routeToken=0;
 async function route(){
  const token=++routeToken;
  const h=location.hash.slice(1);
- let d=null;CID='';
+ if(/^#[ij]-/.test(location.hash)){location.replace('invite'+location.hash);return}
+ let d=null;CID='';HIDDEN=false;
  if(h.startsWith('g-')) d=dec2(h.slice(2));
  else if(h.startsWith('c-')) {
    const id=h.slice(2);CID=id;
    if(/^[a-f0-9]{9}$/.test(id)) {
-     try { const response=await fetch('/api/cards?id='+encodeURIComponent(id)); if(response.ok){const saved=await response.json();d=dec2(saved.data)} } catch(e) {}
+     try { const response=await fetch('/api/cards?id='+encodeURIComponent(id)); if(response.ok){const saved=await response.json();d=dec2(saved.data)}else if(response.status===451){HIDDEN=true} } catch(e) {}
    }
  }
  if(token!==routeToken) return;
- if(d){document.body.classList.add('gift');Object.assign(S,{font:d.font,bg:d.bg,mu:d.mu,stk:d.stk,when:d.when});$('nm').value=d.n;dirty=true;cipher=d.lk?d.t:'';$('nt').value=d.lk?'':d.t;pick(d.c);look();$('gl').hidden=false;$('mus').hidden=d.mu==='none';setVoice(d.voice);GAL=d.photos;EXTG=d.ext;$('gal').hidden=true;$('emb').hidden=true;$('rx').hidden=true;setExtra(d.since,d.from,false);ASK=d.ask;$('askbox').hidden=true;gate(d)}
- else{document.body.classList.remove('gift');$('gl').hidden=true;$('lk2').hidden=true;scr.style.visibility='';clearInterval(gt);on=false;setMusic('none');if(h.startsWith('c-')||h.startsWith('g-')){$('note').textContent='Эта открытка удалена, или ссылка скопирована не полностью.'}}}
-$('mine').onclick=()=>{if(document.body.classList.contains('prev')){exitPrev();return}CID='';$('rx').hidden=true;$('askbox').hidden=true;$('ask').value='';$('since').value='';$('from').value='';$('anon').checked=false;setExtra(0,'',true);PHO=[];GAL=[];renderGal();try{location.hash=''}catch(e){}document.body.classList.remove('gift');$('gl').hidden=true;$('lk2').hidden=true;scr.style.visibility='';clearInterval(gt);on=false;setMusic('none');S.stk=[];$('nm').value='';$('nt').value='';dirty=false;pick(cur);look()};
+ if(d){document.body.classList.add('gift');setTimeout(updRpt,0);Object.assign(S,{font:d.font,bg:d.bg,mu:d.mu,stk:d.stk,when:d.when});$('nm').value=d.n;dirty=true;cipher=d.lk?d.t:'';$('nt').value=d.lk?'':d.t;pick(d.c);look();$('gl').hidden=false;$('mus').hidden=d.mu==='none';setVoice(d.voice);GAL=d.photos;EXTG=d.ext;$('gal').hidden=true;$('emb').hidden=true;$('rx').hidden=true;setExtra(d.since,d.from,false);ASK=d.ask;$('askbox').hidden=true;gate(d)}
+ else{document.body.classList.remove('gift');$('gl').hidden=true;$('lk2').hidden=true;scr.style.visibility='';clearInterval(gt);on=false;setMusic('none');if(h.startsWith('c-')||h.startsWith('g-')){$('note').textContent=HIDDEN?'Эта открытка скрыта после жалоб и ждёт проверки.':'Эта открытка удалена, или ссылка скопирована не полностью.'}}}
+$('mine').onclick=()=>{if(document.body.classList.contains('prev')){exitPrev();return}CID='';$('rpt').hidden=true;$('rx').hidden=true;$('askbox').hidden=true;$('ask').value='';$('since').value='';$('from').value='';$('anon').checked=false;setExtra(0,'',true);PHO=[];GAL=[];renderGal();try{location.hash=''}catch(e){}document.body.classList.remove('gift');$('gl').hidden=true;$('lk2').hidden=true;scr.style.visibility='';clearInterval(gt);on=false;setMusic('none');S.stk=[];$('nm').value='';$('nt').value='';dirty=false;pick(cur);look()};
 $('go').onclick=()=>{burst=1;opened=0;$('open').textContent='Открыть письмо';if(cur.k==='letter')$('open').hidden=false;typeNote($('nt').value);makeLink();rain();document.querySelector('.win').scrollIntoView({behavior:'smooth',block:'nearest'})};
 const CH={lofi:[[53,57,60,64],[52,55,59,62],[50,53,57,60],[48,52,55,59]],jazz:[[50,53,57,60,64],[43,53,57,59,64],[48,52,55,59,62],[45,49,55,59,64]]};
 const hz=n=>440*Math.pow(2,(n-69)/12);
@@ -510,12 +544,13 @@ function removeMine(id){setMine(getMine().filter(x=>x.id!==id));renderMine()}
 async function delCard(e){if(!confirm('Удалить открытку «'+(e.name||'без имени')+'»? Ссылка перестанет открываться, фото и голос будут стёрты.'))return false;
  try{const r=await fetch('/api/cards?id='+e.id+'&key='+e.key,{method:'DELETE'});if(r.ok||r.status===404){removeMine(e.id);return true}alert('Не удалось удалить. Попробуй позже.')}catch(x){alert('Нет связи с сервером.')}return false}
 function renderMine(){const a=getMine(),box=$('mycards'),l=$('mylist');l.innerHTML='';box.hidden=!a.length;$('mysum').textContent='Мои открытки ('+a.length+')';
- a.forEach(e=>{const row=document.createElement('div');row.className='mi';const sp=document.createElement('span'),sm=document.createElement('small');sp.textContent=e.name||'Без имени';sm.textContent=(e.kind||'')+' · '+new Date(e.ts).toLocaleDateString('ru-RU');sp.appendChild(sm);const st=document.createElement('small');st.className='st';st.dataset.id=e.id;if(e.key)st.dataset.key=e.key;sp.appendChild(st);const rp=document.createElement('div');rp.className='rpl';rp.hidden=true;sp.appendChild(rp);row.appendChild(sp);
-  const url=URL0+'#c-'+e.id,o=document.createElement('a');o.textContent='Открыть';o.href=url;o.target='_blank';o.rel='noopener';row.appendChild(o);
+ a.forEach(e=>{const row=document.createElement('div');row.className='mi';const sp=document.createElement('span'),sm=document.createElement('small');sp.textContent=e.name||'Без имени';sm.textContent=(e.kind||'')+' · '+new Date(e.ts).toLocaleDateString('ru-RU');sp.appendChild(sm);const st=document.createElement('small');st.className='st';st.dataset.id=e.id;if(e.inv)st.dataset.inv='1';if(e.key)st.dataset.key=e.key;sp.appendChild(st);const rp=document.createElement('div');rp.className='rpl';rp.hidden=true;sp.appendChild(rp);row.appendChild(sp);
+  const url=e.inv?new URL('invite',URL0).href+'#i-'+e.id:URL0+'#c-'+e.id,o=document.createElement('a');o.textContent='Открыть';o.href=url;o.target='_blank';o.rel='noopener';row.appendChild(o);
   const c=document.createElement('button');c.type='button';c.textContent='Копировать';c.onclick=async()=>{try{await navigator.clipboard.writeText(url);c.textContent='Скопировано'}catch(er){prompt('Скопируй ссылку',url)}};row.appendChild(c);
   if(e.key){const d=document.createElement('button');d.type='button';d.className='del';d.textContent='Удалить';d.onclick=()=>delCard(e);row.appendChild(d)}
   l.appendChild(row)});if(box.open)refreshStats()}
-async function loadStat(el){try{const r=await fetch('/api/react?id='+el.dataset.id+(el.dataset.key?'&key='+el.dataset.key:''),{cache:'no-store'});if(!r.ok){el.textContent=r.status===404?'Открытка не найдена (возможно, удалена)':'';return}const j=await r.json();const rs=Object.entries(j.r||{}).map(([e,n])=>e+' '+n).join(' · ');el.textContent=(j.o?'Открыли: '+j.o+' '+pl(j.o,['раз','раза','раз']):'Пока не открывали')+(rs?' · '+rs:'')+(j.y?' · «Да» ♥':'')+(j.n?' · ответов словами: '+j.n:'');if(el.nextElementSibling)showReplies(el.nextElementSibling,j.m)}catch(e){}}
+async function loadStat(el){try{const r=await fetch('/api/react?id='+el.dataset.id+(el.dataset.key?'&key='+el.dataset.key:''),{cache:'no-store'});if(!r.ok){el.textContent=r.status===404?'Открытка не найдена (возможно, удалена)':'';return}const j=await r.json();const rs=Object.entries(j.r||{}).map(([e,n])=>e+' '+n).join(' · ');el.textContent=(j.o?'Открыли: '+j.o+' '+pl(j.o,['раз','раза','раз']):'Пока не открывали')+(rs?' · '+rs:'')+(j.y?' · «Да» ♥':'')+(j.n?' · ответов словами: '+j.n:'');if(el.dataset.inv&&el.dataset.key){const base0=el.textContent;fetch('/api/rsvp?id='+el.dataset.id,{headers:{'x-card-key':el.dataset.key}}).then(r=>r.ok?r.json():null).then(g=>{if(g)el.textContent=base0+' · придут: '+g.sum.yes+' ('+g.sum.people+' чел.), возможно: '+g.sum.maybe+', нет: '+g.sum.no}).catch(()=>{})}
+ if(el.nextElementSibling)showReplies(el.nextElementSibling,j.m)}catch(e){}}
 function refreshStats(){document.querySelectorAll('#mylist .st').forEach(loadStat)}
 $('mycards').ontoggle=()=>{if($('mycards').open)refreshStats()};setInterval(()=>{if(!$('mycards').hidden&&$('mycards').open)refreshStats()},20000);
 $('delc').onclick=()=>{const e=getMine().find(x=>link.endsWith('#c-'+x.id));if(e)delCard(e).then(ok=>{if(ok)$('share').hidden=true})};
@@ -531,6 +566,27 @@ function showAsk(prev){const b=$('askbox');b.hidden=true;const q=prev?$('ask').v
  if(done){ab.hidden=true;$('askq').textContent='Ответ «Да» уже отправлен ♥'}
  b.hidden=false}
 renderMine();
+let HIDDEN=false;
+function updRpt(){const g=document.body.classList.contains('gift')&&!document.body.classList.contains('prev');let done=false;try{done=!!localStorage.getItem('rp-'+CID)}catch(e){}
+ $('rpt').hidden=!(g&&CID);$('rpt').textContent=done?'Жалоба отправлена ✓':'Пожаловаться на открытку';$('rpt').disabled=done}
+$('rpt').onclick=()=>{$('rmsg').textContent='';$('rtxt').value='';document.querySelectorAll('input[name=rr]').forEach(x=>x.checked=false);const d=$('rdlg');if(d.showModal)d.showModal();else d.setAttribute('open','')};
+$('rcancel').onclick=()=>$('rdlg').close();
+$('rsend').onclick=async()=>{const rs=document.querySelector('input[name=rr]:checked');if(!rs){$('rmsg').textContent='Выбери причину';return}
+ const id=CID;$('rsend').disabled=true;
+ try{const r=await fetch('/api/report',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,reason:rs.value,text:$('rtxt').value.slice(0,300)})});if(!r.ok)throw 0;
+  try{localStorage.setItem('rp-'+id,'1')}catch(e){}$('rmsg').textContent='Спасибо. Мы проверим открытку.';setTimeout(()=>{$('rdlg').close();updRpt()},1200)}
+ catch(e){$('rmsg').textContent='Не получилось отправить. Попробуй позже.'}$('rsend').disabled=false};
+if(CFG.support){$('sup').href=CFG.support;$('sup').hidden=false}
+if(CFG.email){$('biz').href='mailto:'+CFG.email+'?subject='+encodeURIComponent('Открытки для бизнеса');$('biz').hidden=false}
+let proDone=false;try{proDone=!!localStorage.getItem('pro-vote')}catch(e){}
+$('pro').onclick=()=>{$('pmsg').textContent=proDone?'Ты уже ответил(а), спасибо!':'';$('psend').disabled=proDone;const d=$('pdlg');if(d.showModal)d.showModal();else d.setAttribute('open','')};
+$('pcancel').onclick=()=>$('pdlg').close();
+$('psend').onclick=async()=>{const f=[...document.querySelectorAll('input[name=pf]:checked')].map(x=>x.value),p=(document.querySelector('input[name=pp]:checked')||{}).value||'';
+ if(!f.length&&!p){$('pmsg').textContent='Выбери хотя бы один вариант';return}
+ $('psend').disabled=true;
+ try{const r=await fetch('/api/vote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({f,p})});if(!r.ok)throw 0;
+  try{localStorage.setItem('pro-vote','1')}catch(e){}proDone=true;$('pmsg').textContent='Спасибо! Это поможет решить, что делать дальше.';setTimeout(()=>$('pdlg').close(),1500)}
+ catch(e){$('pmsg').textContent='Не получилось отправить. Попробуй позже.';$('psend').disabled=false}};
 label();pick(TYPES[0]);look();route();addEventListener('hashchange',route);
 </script>
 

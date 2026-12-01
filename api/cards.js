@@ -1,24 +1,8 @@
-import { redis, send, readBody, sameOrigin, limited, sha, randHex, wrap } from '../lib/server.js';
+import { redis, send, readBody, sameOrigin, limited, sha, randHex, wrap, wipeCard } from '../lib/server.js';
 
 const ID_RE = /^[a-f0-9]{9}$/;
 const KEY_RE = /^[a-f0-9]{24}$/;
-const MEDIA_RE = /^[a-f0-9]{12}$/;
 const MAX_DATA = 12000;
-
-// Достаёт id фото и голоса из закодированной открытки, чтобы стереть их вместе с ней.
-function mediaIds(data) {
-  try {
-    let n = 0n;
-    for (const ch of data) n = n * 36n + BigInt(parseInt(ch, 36));
-    let h = n.toString(16);
-    if (h.length % 2) h = '0' + h;
-    const bytes = Buffer.from(h, 'hex');
-    const a = JSON.parse(bytes.subarray(1).toString('utf8'));
-    return [a[9], ...(Array.isArray(a[10]) ? a[10] : [])].filter((x) => typeof x === 'string' && MEDIA_RE.test(x));
-  } catch {
-    return [];
-  }
-}
 
 export default wrap(async (req, res) => {
   const r = redis();
@@ -51,7 +35,9 @@ export default wrap(async (req, res) => {
     if (!ID_RE.test(id)) return send(res, 400, 'Bad id');
     const data = await r.get('c:' + id);
     if (!data) return send(res, 404, 'Not found');
-    return send(res, 200, { data }, { 'cache-control': 'public, max-age=3600' });
+    // Открытка скрыта после жалоб и ждёт проверки модератора.
+    if (await r.get('hid:' + id)) return send(res, 451, 'Hidden');
+    return send(res, 200, { data }, { 'cache-control': 'public, max-age=60' });
   }
 
   if (req.method === 'DELETE') {
@@ -64,8 +50,7 @@ export default wrap(async (req, res) => {
     if (!data) return send(res, 404, 'Not found');
     const kh = await r.get('ck:' + id);
     if (!kh || kh !== sha(key)) return send(res, 403, 'Forbidden');
-    const keys = [...mediaIds(data).map((m) => 'm:' + m), 'r:' + id, 'rm:' + id, 'c:' + id, 'ck:' + id];
-    await r.del(...keys);
+    await wipeCard(r,id,data);
     return send(res, 200, { ok: true });
   }
 
