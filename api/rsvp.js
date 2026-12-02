@@ -1,56 +1,66 @@
-import { redis, send, readBody, sameOrigin, limited, sha, toObj, wrap } from '../lib/server.js';
+// Ответы гостей на приглашение (RSVP).
+import { redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, sha, toObj, wrap, isId, cardKey, keyOk, cleanText, decodeData, rand62 } from '../lib/server.js';
 
-const ID_RE = /^[a-f0-9]{9}$/;
-const KEY_RE = /^[a-f0-9]{24}$/;
 const ANSWERS = ['yes', 'maybe', 'no'];
 const MAX_GUESTS_PER_INVITE = 500;
-
-const clean = (t, max) =>
-  String(t ?? '').replace(/[\u0000-\u0009\u000B-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const GRACE = 36 * 3600 * 1000; // «Ответить до» считается в часовом поясе гостя, даём запас
 
 export default wrap(async (req, res) => {
   const r = redis();
   const u = new URL(req.url, 'http://x');
 
-  // Гость отправляет ответ (повторный ответ с тем же именем заменяет прежний).
+  // Гость отправляет ответ. Повторный ответ с тем же именем заменяет прежний, только если он
+  // пришёл с того же устройства (у гостя есть токен ответа) — чужой ответ подменить нельзя.
   if (req.method === 'POST') {
-    if (!sameOrigin(req)) return send(res, 403, 'Forbidden');
-    if (await limited(req, 'rsvp', 30)) return send(res, 429, 'Too many requests');
-    const buf = await readBody(req, 3000);
-    if (!buf) return send(res, 413, 'Too large');
-    let b;
-    try { b = JSON.parse(buf.toString('utf8')); } catch { return send(res, 400, 'Invalid JSON'); }
-    const id = b?.id;
-    const name = clean(b?.name, 40);
-    const a = b?.a;
-    const g = Math.min(10, Math.max(1, parseInt(b?.g, 10) || 1));
-    if (typeof id !== 'string' || !ID_RE.test(id) || !name || !ANSWERS.includes(a)) return send(res, 400, 'Bad request');
-    if (!(await r.exists('c:' + id))) return send(res, 404, 'Not found');
-    if (await r.get('hid:' + id)) return send(res, 451, 'Hidden');
+    if (!sameOrigin(req)) return fail(res, 403, 'forbidden', 'Запрос с другого сайта');
+    if (await limited(req, 'rsvp', 30)) return tooMany(res);
+    const b = await readJson(req, res, 3000);
+    if (b === undefined) return;
+    const id = b.id;
+    const name = cleanText(b.name, 40);
+    const a = b.a;
+    if (!isId(id) || !name || !ANSWERS.includes(a)) return fail(res, 400, 'bad_request', 'Заполните имя и выберите ответ');
+    const [data, hid] = await Promise.all([r.get('c:' + id), r.get('hid:' + id)]);
+    if (!data) return fail(res, 404, 'not_found', 'Приглашение не найдено');
+    if (hid) return fail(res, 451, 'hidden', 'Скрыто после жалоб');
+    const doc = decodeData(data);
+    if (!doc || doc.kind !== 'inv') return fail(res, 400, 'not_invite', 'Это не приглашение');
+    const rs = Array.isArray(doc.a[18]) ? doc.a[18] : [];
+    if (rs[0] !== 1) return fail(res, 403, 'rsvp_off', 'Организатор не собирает ответы');
+    const by = Number(rs[1]) || 0;
+    if (by && Date.now() > by + GRACE) return fail(res, 410, 'closed', 'Приём ответов закончился');
+    const max = Math.min(10, Math.max(1, Number(rs[2]) || 10));
+    const g = Math.min(max, Math.max(1, parseInt(b.g, 10) || 1));
     const field = sha(name.toLowerCase()).slice(0, 12);
-    if (!(await r.hexists('rv:' + id, field)) && (await r.hlen('rv:' + id)) >= MAX_GUESTS_PER_INVITE) return send(res, 409, 'Too many guests');
+    const token = typeof b.t === 'string' && /^[A-Za-z0-9]{22}$/.test(b.t) ? b.t : '';
+    const old = await r.hget('rv:' + id, field);
+    if (old) {
+      let o = null; try { o = JSON.parse(old); } catch { /* повреждённая запись — перезапишем */ }
+      if (o && o.th && (!token || o.th !== sha(token))) return fail(res, 409, 'name_taken', 'С этим именем уже ответили с другого устройства. Добавьте фамилию или напишите организатору.');
+    } else if ((await r.hlen('rv:' + id)) >= MAX_GUESTS_PER_INVITE) return fail(res, 409, 'full', 'Список гостей переполнен');
+    const t = token || rand62(22);
     await r.hset('rv:' + id, {
-      [field]: JSON.stringify({ n: name, a, g: a === 'no' ? 0 : g, q: clean(b?.q, 200), c: clean(b?.c, 200), ts: Date.now() }),
+      [field]: JSON.stringify({ n: name, a, g: a === 'no' ? 0 : g, q: cleanText(b.q, 200), c: cleanText(b.c, 200), ts: Date.now(), th: sha(t) }),
     });
-    return send(res, 200, { ok: true });
+    return send(res, 200, { ok: true, t });
   }
 
-  // Организатор читает ответы гостей (нужен секретный ключ из заголовка x-card-key).
+  // Организатор читает ответы гостей (секретный ключ — в заголовке x-card-key).
   if (req.method === 'GET') {
     const id = u.searchParams.get('id') || '';
-    const key = String(req.headers['x-card-key'] || '');
-    if (!ID_RE.test(id) || !KEY_RE.test(key)) return send(res, 400, 'Bad request');
-    const kh = await r.get('ck:' + id);
-    if (!kh || kh !== sha(key)) return send(res, 403, 'Forbidden');
+    if (!isId(id)) return fail(res, 400, 'bad_id', 'Некорректная ссылка');
+    if (await overMisses(req, 'keybad', 20)) return tooMany(res);
+    if (await limited(req, 'rget', 1500)) return tooMany(res);
+    if (!(await keyOk(r, id, cardKey(req, null)))) { await addMiss(req, 'keybad'); return fail(res, 403, 'bad_key', 'Нет доступа'); }
     const raw = toObj(await r.hgetall('rv:' + id));
-    const items = Object.values(raw).map((v) => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean).sort((x, y) => y.ts - x.ts);
+    const items = Object.values(raw)
+      .map((v) => { try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o ? { n: o.n, a: o.a, g: o.g, q: o.q, c: o.c, ts: o.ts } : null; } catch { return null; } })
+      .filter((x) => x && ANSWERS.includes(x.a))
+      .sort((x, y) => y.ts - x.ts);
     const sum = { yes: 0, maybe: 0, no: 0, people: 0 };
-    for (const it of items) {
-      sum[it.a] = (sum[it.a] || 0) + 1;
-      if (it.a === 'yes') sum.people += it.g || 1;
-    }
+    for (const it of items) { sum[it.a] += 1; if (it.a === 'yes') sum.people += it.g || 1; }
     return send(res, 200, { items, sum });
   }
 
-  return send(res, 405, 'Method not allowed');
-});
+  return fail(res, 405, 'method', 'Method not allowed');
+}, 'rsvp');

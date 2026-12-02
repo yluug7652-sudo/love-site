@@ -2,67 +2,33 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="/assets/js/theme-init.js"></script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&display=swap">
+<link rel="stylesheet" href="/assets/css/base.css">
+<link rel="stylesheet" href="/assets/css/admin.css">
 <meta name="robots" content="noindex,nofollow">
-<title>Жалобы — модерация</title>
-<style>
-:root{--bg:#fff5f5;--panel:#fff;--ink:#3a0710;--mute:#8a5a62;--line:#f3c6cc;--red:#d90429;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#180409;--panel:#240810;--ink:#fff1f2;--mute:#d49aa3;--line:#5a1a26;--red:#ff3b57;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:20px}h1{font:600 28px Georgia,serif;margin:0 0 14px}
-input,button{font:inherit}input{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
-button{padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
-button.red{background:var(--red);border-color:var(--red);color:#fff}
-.row{display:flex;gap:8px;margin-bottom:14px}.row button{white-space:nowrap}
-.it{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
-.it.h{border-color:var(--red)}.tag{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;margin-left:6px}
-.card{background:var(--bg);border-radius:8px;padding:8px 10px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.rp{color:var(--mute);font-size:14px;margin:4px 0;overflow-wrap:anywhere}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.m{color:var(--mute)}
-</style>
+<title>Модерация — LOVE CARDS</title>
+<script type="module" src="/assets/js/admin.js"></script>
 </head>
 <body>
-<main>
-<h1>Жалобы на открытки</h1>
-<div class="row"><input id="tk" type="password" placeholder="Токен модератора (ADMIN_TOKEN)" autocomplete="off"><button id="go" class="red">Войти</button></div>
-<p class="m" id="st"></p>
-<div class="it" id="pro" hidden></div>
-<div id="list"></div>
+<header class="site-header"><div class="container bar">
+<a class="logo" href="/" aria-label="LOVE CARDS — на главную"><span class="heart"><svg class="i"><use href="/assets/img/icons.svg#i-heartFill"/></svg></span><span class="word">LOVE CARDS</span></a>
+<span class="admin-label">Модерация</span><div class="header-actions"><button class="btn btn-ghost btn-icon theme-btn" type="button" data-theme-toggle aria-label="Сменить тему"><svg class="i sun"><use href="/assets/img/icons.svg#i-sun"/></svg><svg class="i moon"><use href="/assets/img/icons.svg#i-moon"/></svg></button><button class="btn btn-secondary" id="logout" hidden>Выйти</button></div>
+</div></header>
+<main class="container admin-main">
+<div class="section-head"><div><span class="eyebrow">Бережное пространство</span><h1 class="h1">Панель модератора</h1></div><p class="muted small">Проверяйте контекст.<br>За каждой открыткой — чьи-то чувства.</p></div>
+<section class="panel login-panel" id="login"><div class="login-mark"><svg class="i"><use href="/assets/img/icons.svg#i-shield"/></svg></div><h2 class="h2">Только для модератора</h2><p class="muted">Введите ADMIN_TOKEN. Токен остаётся в этой вкладке и не попадает в адрес ссылки.</p><form id="login-form"><div class="field"><label for="token">Токен доступа</label><input class="input" id="token" type="password" autocomplete="off" required spellcheck="false"></div><button class="btn btn-primary btn-block" type="submit" id="login-submit">Войти</button></form></section>
+<p id="status" class="admin-status" role="status" aria-live="polite"></p>
+<section id="workspace" hidden aria-label="Рабочая область">
+<div class="stats"><div><strong id="stat-recent">—</strong><span>Последних сохранённых ID</span></div><div><strong id="stat-reports">—</strong><span>Открыток с жалобами</span></div><div><strong id="stat-errors">—</strong><span>Ошибок в журнале</span></div></div>
+<div class="admin-toolbar"><nav class="admin-tabs" aria-label="Разделы модерации"><button type="button" data-view="reports" aria-pressed="true">Жалобы</button><button type="button" data-view="recent" aria-pressed="false">Последние</button><button type="button" data-view="lookup" aria-pressed="false">Найти</button><button type="button" data-view="errors" aria-pressed="false">Ошибки сервера</button><button type="button" data-view="pro" aria-pressed="false">Интерес к Pro</button></nav><button id="refresh" class="btn btn-secondary btn-icon" aria-label="Обновить"><svg class="i"><use href="/assets/img/icons.svg#i-refresh"/></svg></button></div>
+<form class="lookup panel" id="lookup-form" hidden><div class="field"><label for="lookup">Ссылка на открытку, приглашение или ID</label><input id="lookup" class="input" placeholder="https://site/#c-…" autocomplete="off" spellcheck="false"></div><button class="btn btn-primary" type="submit">Найти</button></form>
+<div class="view-heading"><h2 id="view-title" class="h2">Жалобы</h2><button id="clear-errors" class="btn btn-danger" hidden>Очистить журнал</button></div>
+<div id="results" class="admin-results"></div>
+</section>
 </main>
-<script>
-const $=id=>document.getElementById(id);
-const REASONS={harass:'Оскорбления или травля',adult:'Неприличное содержимое',private:'Личные данные или фото без согласия',spam:'Спам или реклама',other:'Другое'};
-let token=sessionStorage.getItem('adm')||'';
-function decode(s){try{let n=0n;for(const ch of s){const v=parseInt(ch,36);if(isNaN(v))return null;n=n*36n+BigInt(v)}let h=n.toString(16);if(h.length%2)h='0'+h;const b=new Uint8Array(h.length/2).map((_,i)=>parseInt(h.substr(i*2,2),16));return JSON.parse(new TextDecoder().decode(b.slice(1)))}catch(e){return null}}
-async function api(method,body){const r=await fetch('/api/admin',{method,headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});return r}
-async function load(){$('st').textContent='Загружаю…';const r=await api('GET');
- if(r.status===401){$('st').textContent='Неверный токен.';sessionStorage.removeItem('adm');$('list').innerHTML='';return}
- if(r.status===503){$('st').textContent='Модерация выключена: задай ADMIN_TOKEN в настройках проекта Vercel и сделай Redeploy.';return}
- if(!r.ok){$('st').textContent='Ошибка '+r.status;return}
- sessionStorage.setItem('adm',token);const j=await r.json();renderPro(j.pro);$('st').textContent=j.items.length?'Открыток с жалобами: '+j.items.length:'Жалоб нет.';render(j.items)}
-const FL={voice60:'Голос до 1 минуты',photos10:'До 10 фото',cards:'Особые открытки и фоны',nosign:'Без подписи сайта',logo:'Открытка с логотипом (бизнес)'};
-const PL={p0:'Ничего',p50:'До 50 ₽',p100:'50–100 ₽',p200:'100–200 ₽',p200plus:'Больше 200 ₽'};
-function renderPro(p){const b=$('pro');if(!p||!p.total){b.hidden=true;return}b.hidden=false;b.innerHTML='';
- const h=document.createElement('b');h.textContent='Интерес к Pro: ответили '+p.total;b.appendChild(h);
- const part=(t,map,labels)=>{const d=document.createElement('div');d.className='rp';d.textContent=t+': '+Object.entries(labels).map(([k,l])=>l+' — '+(map[k]||0)).join(' · ');b.appendChild(d)};
- part('Что нужно',p.f,FL);part('Готовы платить за открытку',p.p,PL)}
-function btn(t,cls,fn){const b=document.createElement('button');b.textContent=t;if(cls)b.className=cls;b.onclick=fn;return b}
-async function act(id,action,msg){if(msg&&!confirm(msg))return;const r=await api('POST',{id,action});if(!r.ok)alert('Ошибка '+r.status);load()}
-function render(items){const L=$('list');L.innerHTML='';
- items.forEach(it=>{const d=document.createElement('div');d.className='it'+(it.hidden?' h':'');
-  const h=document.createElement('div');h.innerHTML='<b></b>';h.firstChild.textContent='Открытка '+it.id+' · жалоб: '+it.n;if(it.hidden){const t=document.createElement('span');t.className='tag';t.textContent='скрыта';h.appendChild(t)}d.appendChild(h);
-  const a=decode(it.data),c=document.createElement('div');c.className='card';
-  if(a&&a[0]==='inv'){c.textContent='Приглашение: '+(a[1]||'—')+'\n'+(a[2]||'')+'\n\n'+(a[3]||'')+'\nМесто: '+(a[13]||'—')}else if(a){c.textContent='Кому: '+(a[1]||'—')+(a[13]&&a[13]!=='*'?'\nОт: '+a[13]:(a[13]==='*'?'\nОт: аноним':''))+'\n\n'+(a[8]===1?'(записка защищена кодовой фразой, текст недоступен)':a[2])}else c.textContent='(не удалось прочитать содержимое)';
-  d.appendChild(c);
-  it.reports.forEach(x=>{const p=document.createElement('div');p.className='rp';p.textContent='• '+(REASONS[x.r]||x.r)+(x.t?': '+x.t:'')+' ('+new Date(x.ts).toLocaleString('ru-RU')+')';d.appendChild(p)});
-  const ac=document.createElement('div');ac.className='acts';
-  const o=document.createElement('a');{const q=decode(it.data);o.href=(q&&q[0]==='inv'?'invite#i-':'./#c-')+it.id}o.target='_blank';o.rel='noopener';o.textContent='Открыть';o.style.cssText='padding:8px 14px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600';ac.appendChild(o);
-  ac.appendChild(it.hidden?btn('Показать снова',null,()=>act(it.id,'unhide')):btn('Скрыть',null,()=>act(it.id,'hide')));
-  ac.appendChild(btn('Отклонить жалобы','',()=>act(it.id,'dismiss','Снять жалобы и показать открытку?')));
-  ac.appendChild(btn('Удалить навсегда','red',()=>act(it.id,'delete','Удалить открытку, фото, голос и ответы навсегда?')));
-  d.appendChild(ac);L.appendChild(d)})}
-$('go').onclick=()=>{token=$('tk').value.trim();if(token)load()};
-$('tk').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
-if(token)load();
-</script>
-</body>
-</html>
+<dialog class="modal" id="confirm-dialog" aria-labelledby="confirm-title"><div class="modal-in"><h3 id="confirm-title">Подтвердить действие?</h3><p id="confirm-text" class="muted"></p><div class="modal-actions"><button class="btn btn-secondary" data-close type="button">Отмена</button><button class="btn btn-primary" id="confirm-action" type="button">Подтвердить</button></div></div></dialog>
+</body></html>

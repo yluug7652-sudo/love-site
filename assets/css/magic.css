@@ -1,0 +1,20 @@
+/* «Немного магии» — стили из v2.4 */
+.heart-universe{height:220px;max-width:460px;position:relative;margin:2px 0 20px;overflow:hidden;border-radius:18px;isolation:isolate;cursor:pointer;background:radial-gradient(ellipse at 50% 50%,#2b0510 0%,#120207 55%,#070103 100%);border:1px solid rgba(255,59,87,.28);box-shadow:0 14px 40px -22px rgba(217,4,41,.75);-webkit-tap-highlight-color:transparent;transition:transform .25s,box-shadow .25s}
+.heart-universe:hover{transform:translateY(-1px);box-shadow:0 18px 44px -20px rgba(217,4,41,.9)}
+.heart-universe:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.heart-universe canvas{position:absolute;inset:0;width:100%;height:100%}
+.heart-caption{position:absolute;left:12px;top:10px;color:rgba(255,200,208,.85);text-shadow:0 0 6px #000,0 0 2px #000;font:10px 'JetBrains Mono',monospace;letter-spacing:.08em;pointer-events:none}
+.heart-tap{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);margin:0;padding:7px 13px;border-radius:999px;background:rgba(8,1,4,.62);border:1px solid rgba(255,59,87,.38);color:#ffd6dc;font:700 9.5px/1 Manrope,sans-serif;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;pointer-events:none;animation:magicTap 2.6s ease-in-out infinite}
+@keyframes magicTap{50%{box-shadow:0 0 18px rgba(255,59,87,.45);color:#fff}}
+@media(max-width:700px){.heart-universe{height:200px;margin-bottom:16px}.heart-tap{font-size:8.5px;letter-spacing:.14em}}
+.magic-ov{position:fixed;inset:0;z-index:1000;background:radial-gradient(ellipse at 50% 50%,#1a0309 0%,#050102 60%,#000 100%);opacity:0;transition:opacity .45s ease;overscroll-behavior:contain}
+.magic-ov[hidden]{display:none}.magic-ov.on{opacity:1}
+.magic-ov canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.magic-ov.heart canvas{cursor:grab}.magic-ov canvas.drag{cursor:grabbing}
+.magic-ov button{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));border:1px solid rgba(255,59,87,.45);background:rgba(20,3,8,.62);color:#ffd6dc;cursor:pointer;font:700 14px Manrope,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.magic-ov button:hover{background:rgba(255,59,87,.22)}.magic-ov button:focus-visible{outline:2px solid #ff3b57;outline-offset:2px}
+.magic-x{right:14px;width:42px;height:42px;border-radius:50%;font-size:17px!important}
+.magic-again{left:14px;height:42px;padding:0 16px;border-radius:999px}.magic-again[hidden]{display:none}
+.magic-hint{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom,0px));margin:0;padding:0 18px;text-align:center;color:rgba(255,214,220,.88);font:700 11px/1.6 Manrope,sans-serif;letter-spacing:.28em;text-transform:uppercase;pointer-events:none;transition:opacity .6s;text-shadow:0 0 12px rgba(255,40,80,.6)}
+.magic-hint.off{opacity:0}
+html.magic-lock,html.magic-lock body{overflow:hidden}
