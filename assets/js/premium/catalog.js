@@ -44,13 +44,13 @@ export const weddings = [
 ];
 export const weddingDesign = key => weddings.some(([id])=>id===key);
 export function options(p) {
-  return {surface:['glass','gold'].includes(p?.surface)?p.surface:'',
+  return {surface:['glass','gold','liquid'].includes(p?.surface)?p.surface:'',
     effect:['stars','petals'].includes(p?.effect)?p.effect:'',hide:p?.hide===true,long:p?.long===true};
 }
 export function extras(m) {
   const p=options(m.pro), reasons=[];
   if (premiumTemplates.some(t=>t.id===m.t) || weddingDesign(m.style)) reasons.push('шаблон Premium');
-  if (p.surface) reasons.push(p.surface==='gold'?'золотая отделка':'матовое стекло');
+  if (p.surface) reasons.push(p.surface==='gold'?'золотая отделка':p.surface==='liquid'?'жидкое стекло':'матовое стекло');
   if (p.effect) reasons.push('эффект открытия');
   if (p.hide) reasons.push('без подписи сайта');
   if (m.photos?.length>3) reasons.push('больше трёх фото');

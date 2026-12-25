@@ -1,3 +1,4 @@
+import { liquid } from '../premium/liquid.js';
 import { reveal } from '../premium/ui.js';
 import { el, icon } from '../core/dom.js';
 import { mediaUrl } from '../core/api.js';
@@ -19,6 +20,7 @@ function music(x) {
 }
 export function buildInvitation(m,o={}) {
  const c=el('article',{class:'inv-paper',dataset:{style:m.style,font:m.font,surface:m.pro?.surface||''}});
+ liquid(c);
  c.style.setProperty('--hf',(FNT.find(f=>f[0]===m.font)||FNT[0])[2]);
  const sm=SAMPLE[m.occ]||SAMPLE.other;
  const put=(tag,cls,value,placeholder)=>{if(value||o.prev&&placeholder){const e=el(tag,{class:cls+(!value?' placeholder':''),text:value||placeholder});c.append(e);return e;}};
@@ -54,7 +56,8 @@ export function buildInvitation(m,o={}) {
  return c;
 }
 export function envelope(m,o,onOpen) {
- const shell=el('div',{class:'envelope-scene',dataset:{style:m.style}});
+ const shell=el('div',{class:'envelope-scene',dataset:{style:m.style,surface:m.pro?.surface||''}});
+ liquid(shell);
  const name=o.guest?o.guest+', ':'';
  shell.append(el('p',{class:'envelope-intro',text:name+T(m,'для вас приглашение','для тебя приглашение')}));
  const env=el('div',{class:'envelope','aria-hidden':true},el('div',{class:'envelope-lining'}),el('div',{class:'envelope-letter',text:m.title||'Приглашение'}),el('div',{class:'envelope-fold'}),el('div',{class:'envelope-flap'}));
