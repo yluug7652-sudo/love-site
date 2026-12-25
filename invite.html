@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/assets/css/fonts.css">
 <link rel="stylesheet" href="/assets/css/base.css">
 <link rel="stylesheet" href="/assets/css/invite.css">
+<link rel="stylesheet" href="/assets/css/premium.css">
 <title>Красивые онлайн-приглашения — LOVE CARDS</title>
 <meta name="description" content="Создайте дизайнерское приглашение на свадьбу, день рождения или вечеринку. Конверт, программа, фото и ответы гостей — в одной ссылке.">
 <meta name="theme-color" content="#FFF5F7">
@@ -49,6 +50,7 @@
   </section>
   <section class="editor-section"><div class="editor-heading"><span>02</span><h2 class="h2">Бумага и настроение</h2></div>
    <p class="label">Шаблон приглашения</p><div class="template-grid" id="sty"></div>
+   <div id="atelier-settings"></div>
    <p class="label">Шрифт заголовка</p><div class="chips fonts" id="fntp"></div><div class="chips fonts font-extras" id="fntx" hidden></div>
    <input type="hidden" id="fnt" value="script">
   </section>
@@ -70,7 +72,7 @@
   <section class="editor-section"><div class="editor-heading"><span>05</span><h2 class="h2">Детали настроения</h2></div>
    <div class="field"><label for="drs">Дресс-код</label><input class="input" id="drs" maxlength="80" placeholder="Пастельные оттенки, без белого"></div>
    <p class="label">Цвета праздника · до 5</p><div class="dress-colors" id="cols"></div>
-   <div class="photo-upload"><svg class="i"><use href="/assets/img/icons.svg#i-image"/></svg><div><b>Ваши любимые кадры</b><p class="hint">До 3 фото · JPEG, PNG, WebP или HEIC · до 20 МБ каждое. Сожмём автоматически.</p></div><button class="btn btn-secondary" id="pb" type="button">Добавить фото</button></div>
+   <div class="photo-upload"><svg class="i"><use href="/assets/img/icons.svg#i-image"/></svg><div><b>Ваши любимые кадры</b><p class="hint">До 3 фото бесплатно, до 10 с Premium · JPEG, PNG, WebP или HEIC · до 20 МБ каждое. Сожмём автоматически.</p></div><button class="btn btn-secondary" id="pb" type="button">Добавить фото</button></div>
    <input type="file" id="pf" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple hidden>
    <div class="photo-thumbs" id="thumbs"></div><p class="hint" id="ps" role="status"></p><div class="progress" id="photo-progress" hidden><i id="photo-progress-bar"></i></div>
    <div class="field"><label for="ext">Песня для этого дня</label><input class="input" id="ext" type="url" placeholder="Ссылка на Spotify, SoundCloud или YouTube"><p class="hint" id="es"></p></div>
@@ -82,7 +84,7 @@
     <div class="field"><label for="rct">Контакт организатора</label><input class="input" id="rct" maxlength="80" placeholder="+7 900 000-00-00 или @telegram"></div>
    </div>
   </section>
-  <div class="create-actions"><button class="btn btn-primary btn-lg btn-block" id="mk" type="submit">Создать приглашение <svg class="i"><use href="/assets/img/icons.svg#i-arrowR"/></svg></button><button class="btn btn-secondary btn-block" id="pv" type="button">Предпросмотр: как увидит гость</button><p class="hint" id="note" role="status">Черновик сохраняется на этом устройстве автоматически.</p></div>
+  <p id="atelier-plan" hidden></p><div class="create-actions"><button class="btn btn-primary btn-lg btn-block" id="mk" type="submit">Создать приглашение <svg class="i"><use href="/assets/img/icons.svg#i-arrowR"/></svg></button><button class="btn btn-secondary btn-block" id="pv" type="button">Предпросмотр: как увидит гость</button><p class="hint" id="note" role="status">Черновик сохраняется на этом устройстве автоматически.</p></div>
   </form>
   <section class="panel organizer" id="share" hidden aria-label="Приглашение готово">
    <span class="badge">Готово к отправке</span><h2 class="h2">Праздник начинается!</h2><p class="hint">Отправьте ссылку тем, кого хотите видеть рядом.</p>

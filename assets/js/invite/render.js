@@ -1,3 +1,4 @@
+import { reveal } from '../premium/ui.js';
 import { el, icon } from '../core/dom.js';
 import { mediaUrl } from '../core/api.js';
 import { FNT, SAMPLE, T, okExt } from './model.js';
@@ -17,7 +18,7 @@ function music(x) {
  return f;
 }
 export function buildInvitation(m,o={}) {
- const c=el('article',{class:'inv-paper',dataset:{style:m.style,font:m.font}});
+ const c=el('article',{class:'inv-paper',dataset:{style:m.style,font:m.font,surface:m.pro?.surface||''}});
  c.style.setProperty('--hf',(FNT.find(f=>f[0]===m.font)||FNT[0])[2]);
  const sm=SAMPLE[m.occ]||SAMPLE.other;
  const put=(tag,cls,value,placeholder)=>{if(value||o.prev&&placeholder){const e=el(tag,{class:cls+(!value?' placeholder':''),text:value||placeholder});c.append(e);return e;}};
@@ -53,12 +54,12 @@ export function buildInvitation(m,o={}) {
  return c;
 }
 export function envelope(m,o,onOpen) {
- const shell=el('div',{class:'envelope-scene'});
+ const shell=el('div',{class:'envelope-scene',dataset:{style:m.style}});
  const name=o.guest?o.guest+', ':'';
  shell.append(el('p',{class:'envelope-intro',text:name+T(m,'для вас приглашение','для тебя приглашение')}));
  const env=el('div',{class:'envelope','aria-hidden':true},el('div',{class:'envelope-lining'}),el('div',{class:'envelope-letter',text:m.title||'Приглашение'}),el('div',{class:'envelope-fold'}),el('div',{class:'envelope-flap'}));
  const seal=el('button',{class:'envelope-seal',type:'button','aria-label':'Открыть конверт'},icon('heart'));
- seal.addEventListener('click',()=>{seal.disabled=true;shell.classList.add('is-open');onOpen?.();setTimeout(()=>shell.replaceWith(buildInvitation(m,o)),matchMedia('(prefers-reduced-motion: reduce)').matches?0:650);});
+ seal.addEventListener('click',()=>{seal.disabled=true;shell.classList.add('is-open');onOpen?.();setTimeout(()=>{const paper=buildInvitation(m,o);shell.replaceWith(paper);reveal(paper,m.pro);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:650);});
  env.append(seal);env.removeAttribute('aria-hidden');shell.append(env,el('p',{class:'hint',text:T(m,'Нажмите на печать, чтобы открыть','Нажми на печать, чтобы открыть')}));
  return shell;
 }

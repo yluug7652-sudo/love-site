@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="5.0.0">
+<meta name="version" content="5.1.0">
 <script src="/assets/js/theme-init.js"></script>
 <title>LOVE CARDS — открытки, письма и цифровые подарки</title>
 <meta name="description" content="Создай особенную открытку, цифровое письмо, подарочную коробку, историю отношений или мини-книгу и отправь по ссылке. Бесплатно, за пару минут, с телефона.">
@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="/assets/css/home.css">
 <link rel="stylesheet" href="/assets/css/gallery.css">
 <link rel="stylesheet" href="/assets/css/magic.css">
+<link rel="stylesheet" href="/assets/css/premium.css">
 
 <script src="/qrcode.js" defer></script>
 <script type="module" src="/assets/js/home.js"></script>
@@ -63,7 +64,8 @@
           <a class="btn btn-primary btn-lg" href="#create" data-go="studio"><svg class="i"><use href="/assets/img/icons.svg#i-heart"/></svg>Создать открытку</a>
           <a class="btn btn-secondary btn-lg" href="/invite"><svg class="i"><use href="/assets/img/icons.svg#i-mail"/></svg>Создать приглашение</a>
         </div>
-        <a class="demo-jump" href="#gallery">Посмотреть примеры ↓</a>
+        <div class="atelier-links"><a class="demo-jump" href="#gallery">Посмотреть примеры ↓</a>
+        <a class="demo-jump" href="#premium">✦ Premium</a></div>
         <ul class="hero-points reveal reveal-d3">
           <li><svg class="i"><use href="/assets/img/icons.svg#i-clock"/></svg>1–3 минуты</li>
           <li><svg class="i"><use href="/assets/img/icons.svg#i-phone"/></svg>Удобно с телефона</li>
@@ -162,6 +164,13 @@
         <div><p class="eyebrow">Галерея шаблонов</p><h2 class="h2" id="tpl-h">Начни с готовой красоты</h2></div>
         <p class="lead">Выбери шаблон — текст, фон и оформление уже подобраны. Всё можно поменять.</p>
       </div>
+      <aside class="atelier-banner" id="premium">
+        <div><small>✦ &nbsp; LOVE CARDS &nbsp; / &nbsp; PREMIUM</small>
+        <h3>Коллекция для двоих</h3>
+        <p>15 шаблонов с золотой отделкой и матовым стеклом. Предпросмотр бесплатный. Для ссылки нужен код Premium.</p>
+        <div class="atelier-actions"><button type="button" class="btn atelier-btn" id="atelier-open">К коллекции</button><button type="button" class="btn btn-ghost" id="atelier-compare">Сравнить тарифы</button></div></div>
+        <div class="atelier-stack" aria-hidden="true"><i></i><i></i><i><span>♡</span></i></div>
+      </aside>
       <div class="chips scroll" id="tpl-cats" role="toolbar" aria-label="Категории шаблонов"></div>
       <div class="tpl-grid" id="tpl-grid"></div>
     </div>
@@ -189,7 +198,7 @@
         <div><p class="eyebrow">Популярные возможности</p><h2 class="h2" id="feat-h">Больше, чем открытка</h2></div>
       </div>
       <div class="features">
-        <div class="tile reveal"><span class="ico"><svg class="i"><use href="/assets/img/icons.svg#i-mic"/></svg></span><b class="h3">Голос и фото</b><p class="muted">До 3 фото и голосовое сообщение до 15 секунд — прямо из браузера.</p></div>
+        <div class="tile reveal"><span class="ico"><svg class="i"><use href="/assets/img/icons.svg#i-mic"/></svg></span><b class="h3">Голос и фото</b><p class="muted">Бесплатно — 3 фото и 15 секунд голоса. С Premium — 10 фото и целая минута.</p></div>
         <div class="tile reveal reveal-d1"><span class="ico"><svg class="i"><use href="/assets/img/icons.svg#i-lock"/></svg></span><b class="h3">Секретная записка</b><p class="muted">Текст шифруется в твоём браузере кодовой фразой. Мы его не видим.</p></div>
         <div class="tile reveal reveal-d2"><span class="ico"><svg class="i"><use href="/assets/img/icons.svg#i-heart"/></svg></span><b class="h3">«Будешь моей?»</b><p class="muted">Вопрос с кнопками «Да» и «Нет» — причём «Нет» убегает от пальца.</p></div>
         <div class="tile reveal"><span class="ico"><svg class="i"><use href="/assets/img/icons.svg#i-chat"/></svg></span><b class="h3">Реакции и ответы</b><p class="muted">Увидишь, когда открыли, какие реакции поставили и что ответили.</p></div>
@@ -222,13 +231,13 @@
     <div class="container faq-wrap">
       <div><p class="eyebrow">FAQ</p><h2 class="h2" id="faq-h">Частые вопросы</h2><p class="lead">Если чего-то не нашли — загляните в <a href="/privacy">правила и конфиденциальность</a>.</p></div>
       <div class="faq">
-        <details><summary>Это бесплатно? Нужна регистрация?</summary><p>Да, бесплатно и без регистрации. Открытка создаётся за пару минут и открывается по ссылке на любом телефоне.</p></details>
+        <details><summary>Это бесплатно? Нужна регистрация?</summary><p>Все пять форматов и приглашения доступны бесплатно и без регистрации. Для дополнительных возможностей Premium нужен код. Открытка создаётся за пару минут и открывается по ссылке на любом телефоне.</p></details>
         <details><summary>Кто увидит мою открытку?</summary><p>Только те, у кого есть ссылка. Ссылки длинные и случайные, их нельзя подобрать. Персональные открытки не индексируются поисковиками. Не публикуйте ссылку открыто, если не хотите, чтобы её видели другие.</p></details>
         <details><summary>Как работает секретная записка?</summary><p>Текст записки шифруется прямо в браузере кодовой фразой (AES-GCM). На сервер уходит только зашифрованный текст, а фразу нужно сообщить получателю самому. Фото, голос и остальное оформление видны всем, у кого есть ссылка.</p></details>
         <details><summary>Как удалить открытку?</summary><p>В разделе «Мои открытки» на том же устройстве, где она создана, или кнопкой сразу после создания. Вместе с открыткой стираются фото, голос, реакции и ответы. Секретный ключ удаления хранится только в этом браузере.</p></details>
         <details><summary>Открытки пропадут, если сменить телефон?</summary><p>Сами открытки останутся по ссылкам, но список «Мои открытки» хранится только в браузере, где они созданы. Облачной синхронизации нет — сохраните ссылки, если они важны.</p></details>
         <details><summary>Будет ли красивое превью в Telegram и WhatsApp?</summary><p>Да, у ссылок есть общее красивое превью LOVE CARDS. Индивидуального превью с именем и фото каждой открытки пока нет — так содержимое не попадает в мессенджер до открытия.</p></details>
-        <details><summary>Что, если сервер недоступен?</summary><p>Для подарков без файлов и таймера сайт создаст резервную длинную ссылку: в ней вся открытка, но без фото, голоса, реакций и ответов. Можно подождать минуту и попробовать снова.</p></details>
+        <details><summary>Что, если сервер недоступен?</summary><p>Для бесплатных подарков без файлов и таймера сайт создаст резервную длинную ссылку: в ней вся открытка, но без фото, голоса, реакций и ответов. Можно подождать минуту и попробовать снова.</p></details>
       </div>
     </div>
   </section>
@@ -281,13 +290,14 @@
         <h2 class="step-h" id="s3h">Фото, голос и музыка</h2>
         <p class="step-sub">Всё необязательно — но так подарок становится живым.</p>
         <div class="media-block">
-          <div class="label">Фото <span class="opt">до 3 · JPEG, PNG, WEBP, HEIC до 25 МБ — мы сожмём</span></div>
+          <div class="label">Фото <span class="opt">до 3 бесплатно, до 10 с Premium · JPEG, PNG, WEBP, HEIC до 25 МБ — мы сожмём</span></div>
           <div class="photo-row" id="photo-row"></div>
           <input type="file" id="photo-input" accept="image/*" multiple hidden>
           <p class="hint" id="photo-hint"></p>
         </div>
         <div class="media-block">
-          <div class="label">Голосовое сообщение <span class="opt">до 15 секунд</span></div>
+          <div class="label">Голосовое сообщение <span class="opt">до 15 секунд бесплатно</span></div>
+          <label class="atelier-check"><input id="voice-minute" type="checkbox">Запись до 60 секунд · Premium</label>
           <div class="voice" id="voice">
             <button type="button" class="btn btn-secondary" id="v-rec"><span class="rec-dot"></span><span id="v-rec-t">Записать голос</span></button>
             <button type="button" class="btn btn-ghost" id="v-play" hidden><svg class="i"><use href="/assets/img/icons.svg#i-play"/></svg>Прослушать</button>
@@ -310,6 +320,7 @@
       <section class="step" data-step="4" aria-labelledby="s4h" hidden>
         <h2 class="step-h" id="s4h">Оформление</h2>
         <p class="step-sub">Иллюстрация, фон, шрифт, цвет, рамка и декор.</p>
+        <div id="atelier-settings"></div>
         <div class="design-block" id="box-style-block" hidden><div class="label">Коробка</div><div class="chips" id="box-chips"></div></div>
         <div class="design-block" id="seal-style-block" hidden><div class="label">Печать на конверте</div><div class="chips" id="seal-chips"></div></div>
         <div class="design-block"><div class="label">Иллюстрация</div><div class="art-grid" id="art-grid"></div></div>
@@ -338,6 +349,7 @@
           <h2 class="step-h" id="s6h">Всё готово?</h2>
           <p class="step-sub">Создадим короткую ссылку — её можно отправить в любой мессенджер.</p>
           <ul class="checklist" id="checklist"></ul>
+          <p id="atelier-plan" hidden></p>
           <button type="button" class="btn btn-primary btn-lg btn-block" id="create-btn"><svg class="i"><use href="/assets/img/icons.svg#i-sparkle"/></svg>Создать ссылку</button>
           <p class="hint" id="create-hint" role="status"></p>
         </div>
@@ -380,10 +392,10 @@
 </main>
 
 <footer class="site-footer"><div class="container">
-  <span>LOVE CARDS · сделано с любовью ♥ <span class="muted small">v5.0</span></span>
+  <span>LOVE CARDS · сделано с любовью ♥ <span class="muted small">v5.1</span></span>
   <nav>
     <a href="/" data-go="home">Открытки</a><a href="/invite">Приглашения</a><a href="/#my" data-go="my">Мои открытки</a><a href="/privacy">Конфиденциальность и правила</a>
-    <button type="button" id="pro-btn">✨ Pro-набор (скоро)</button>
+    <button type="button" id="pro-btn">Опрос о Premium</button>
     <a id="sup" target="_blank" rel="noopener" hidden>♥ Поддержать автора</a><a id="biz" hidden>Для бизнеса</a>
   </nav>
 </div></footer>
@@ -410,7 +422,7 @@
 </div></dialog>
 
 <dialog class="modal" id="pro-dlg" aria-labelledby="pro-h"><button type="button" class="btn btn-ghost btn-icon modal-x" data-close aria-label="Закрыть"><svg class="i"><use href="/assets/img/icons.svg#i-x"/></svg></button><div class="modal-in">
-  <h3 id="pro-h">Pro-набор: что тебе нужно?</h3><p class="muted">Планируем Premium за 149 ₽ за подарок. Сейчас все возможности бесплатны. Выбери, что пригодилось бы тебе.</p>
+  <h3 id="pro-h">Что важно в Premium?</h3><p class="muted">Premium доступен по коду. Выбери, что пригодилось бы тебе.</p>
   <div class="opt-list">
     <label><input type="checkbox" name="pf" value="voice60"> Голос до 1 минуты</label>
     <label><input type="checkbox" name="pf" value="photos10"> До 10 фото</label>

@@ -1,0 +1,18 @@
+chromium 156.0.8078.79
+PASS 10 uploads
+PASS minute recording
+PASS preview, cancel, invalid code, redemption, unbranded gift, reaction
+PASS premium invitation, preview and RSVP
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 26.5
+PASS 10 uploads
+PASS preview, cancel, invalid code, redemption, unbranded gift, reaction
+PASS premium invitation, preview and RSVP
+chromium 18 designs and motion PASS []
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 18 designs and motion PASS []
+chromium PASS premium → Free, book + invitation
+chromium PASS narrow view, minute recompression [450044, 60]
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit PASS premium → Free, book + invitation
+webkit PASS narrow view, minute recompression [450044, 59.999875]

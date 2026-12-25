@@ -1,3 +1,4 @@
+import { extras } from '../premium/catalog.js';
 import { $, el, ls } from '../core/dom.js';
 import { call, ID_RE } from '../core/api.js';
 import { openModal } from '../core/ui.js';
@@ -16,7 +17,9 @@ export async function initGuest(){
    m=decode(r.data.data);
   }
  }else m=decode(h.slice(2));
+ if(!id&&m&&extras(m).length)m=null;
  if(!m){showError('Не удалось прочитать приглашение. Возможно, ссылка скопирована не полностью.');return;}
+ document.body.classList.toggle('unbranded',!!m.pro?.hide);
  document.title='Для вас приглашение — LOVE CARDS';
  if(!id)$('stage').before(el('p',{class:'hint fallback-note',text:T(m,'Это резервная ссылка: ответы гостей и жалобы недоступны. Свяжитесь с организатором напрямую.','Это резервная ссылка: ответы гостей и жалобы недоступны. Свяжись с организатором напрямую.')}));
  $('stage').replaceChildren(envelope(m,{id,guest},async()=>{

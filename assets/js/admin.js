@@ -15,7 +15,18 @@ let token = '', view = 'reports', request = 0, pendingAction = null;
 try { token = sessionStorage.getItem('adm') || ''; } catch {}
 const status = (text = '', error = false) => { $('status').textContent = text; $('status').classList.toggle('err', error); };
 function remember(value) { try { value ? sessionStorage.setItem('adm', value) : sessionStorage.removeItem('adm'); } catch {} }
-function signedIn(on) { $('workspace').hidden = !on; $('login').hidden = on; $('logout').hidden = !on; }
+$('issue-code').onclick = async () => {
+  const button = $('issue-code'), field = $('issued-code'), session = token;
+  button.disabled = true;
+  try {
+    const r = await api('', {action:'premium'});
+    if (r.ok && token === session) {
+      field.hidden = false; field.value = r.data.code; field.select();
+      status('Код выпущен. Передайте его только получателю.');
+    }
+  } finally { button.disabled = false; }
+};
+function signedIn(on) { if (!on) { $('issued-code').value=''; $('issued-code').hidden=true; } $('workspace').hidden = !on; $('login').hidden = on; $('logout').hidden = !on; }
 const objectURLs = new Set();
 function releaseMedia() {
   objectURLs.forEach(url=>URL.revokeObjectURL(url));
@@ -48,7 +59,7 @@ function renderItem(it) {
   const invArr = decodeArr(it.data, 2), a = invArr || decodeArr(it.data, 1), invite = !!invArr || a?.[0] === 'inv';
   const type = invite ? 'Приглашение' : (formats[a?.[15]?.f] || 'Открытка');
   const panel = el('article',{class:'panel moderation-item' + (it.hidden ? ' is-hidden' : '')});
-  panel.append(el('div',{class:'item-heading'},el('h3',{text:type}),el('span',{class:'badge',text:'Жалоб: ' + (it.n || 0)}),it.hidden && el('span',{class:'badge new',text:'Скрыто'})),el('p',{class:'item-id',text:it.id + ' · ' + date(it.ts)}));
+  panel.append(el('div',{class:'item-heading'},el('h3',{text:type}),el('span',{class:'badge',text:'Жалоб: ' + (it.n || 0)}),it.hidden && el('span',{class:'badge new',text:'Скрыто'})),el('p',{class:'item-id',text:it.id + ' · ' + date(it.ts) + ' · ' + (it.plan||'FREE')}));
   const preview = el('div',{class:'item-preview'});
   if (!a) preview.textContent = 'Не удалось прочитать содержимое. Исходная запись сохранена.';
   else if (invite) preview.append(field('Название',a[1]),field('Надпись',a[2]),field('Текст',a[3]),field('Место',a[13]),field('Адрес',a[14]),field('Начало',a[8] ? (Number.isFinite(Number(a[8])) ? date(a[8]) : a[8]) : '—'));
