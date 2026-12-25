@@ -1,3 +1,4 @@
+import { isStudioOwner } from './studio.js';
 import { liquid } from './liquid.js';
 import { $, el, reduceMotion } from '../core/dom.js';
 import { extras, options, PRICE } from './catalog.js';
@@ -24,7 +25,7 @@ export function compare(go) {
     ['Эффекты открытия','Базовые','+ звёзды и лепестки'],['Подпись сайта','Есть','Можно скрыть']
   ];
   content.append(el('table',{'aria-label':'Сравнение тарифов'},el('tbody',{},...rows.map((row,i)=>el('tr',{},...row.map((text,j)=>el(i&&j?'td':'th',{text,scope:i&&!j?'row':!i?'col':null})))))),
-    el('p',{class:'hint',text:'Короткая ссылка, QR-код, реакции и ответы гостей бесплатны. Предпросмотр доступен всем. Пока Premium можно активировать только по коду. Оплата отключена.'}),
+    el('p',{class:'hint',text:'Короткая ссылка, QR-код, реакции и ответы гостей бесплатны. Предпросмотр доступен всем. Для публикации Premium нужен код. Владелец может создать ссылку через админку. Оплата отключена.'}),
     button(go?'Выбрать шаблон Premium':'Вернуться в редактор',()=>{d.close();go?.();},'atelier-btn'));
   d.showModal();
 }
@@ -51,7 +52,7 @@ export function controls(model,changed) {
   const effect=choices('При открытии','effect',[['','Обычный эффект'],['stars','Звёздный дождь'],['petals','Вальс лепестков']]);
   const hide=el('input',{type:'checkbox',id:'hide-brand',onchange:()=>update('hide',hide.checked)});
   host.append(el('label',{class:'atelier-check'},hide,'Скрыть подпись LOVE CARDS'),
-    el('small',{class:'hint',text:'Примерка бесплатна. Для ссылки с дополнительными опциями нужен код Premium.'}));
+    el('small',{class:'hint',text:isStudioOwner?'Для вас все варианты доступны без кода.':'Примерка бесплатна. Для ссылки с дополнительными опциями нужен код Premium.'}));
   function sync(){
     const p=options(model().pro);
     const active=p.surface==='liquid';
@@ -63,6 +64,11 @@ export function controls(model,changed) {
 }
 export function showPlan(m,reset) {
   const reasons=extras(m), box=$('atelier-plan');
+  if(isStudioOwner){
+    box.hidden=false;
+    box.textContent=reasons.length ? '✦ Premium без кода · '+reasons.join(', ')+'.' : 'Базовое оформление · доступен весь Premium.';
+    return;
+  }
   box.hidden=!reasons.length;
   box.textContent=reasons.length?'✦ Premium · '+price+' за подарок. Для ссылки нужен код. Выбрано — '+reasons.join(', ')+'.':'';
   if (!reasons.length) return;
@@ -76,7 +82,7 @@ export function showPlan(m,reset) {
 }
 export function authorize(m,body) {
   const selected=extras(m);
-  if (!selected.length || body.code) return true;
+  if (isStudioOwner || !selected.length || body.code) return true;
   return new Promise(resolve=>{
     const {d,content}=panel('Сохранить с Premium',price+' за одну ссылку · без подписки');
     const code=el('input',{class:'input',id:'atelier-code',autocomplete:'off',autocapitalize:'none',spellcheck:'false',required:true,placeholder:'Вставьте код из 24 символов'});

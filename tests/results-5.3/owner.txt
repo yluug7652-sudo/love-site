@@ -1,0 +1,17 @@
+chromium 156.0.8078.79
+PASS owner card → recipient
+PASS owner letter → recipient
+PASS owner box → recipient
+PASS owner story → recipient
+PASS owner book → recipient
+PASS invitation, resume draft, wedding design
+PASS logout restores public checkout, original code valid
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 26.5
+PASS owner card → recipient
+PASS owner letter → recipient
+PASS owner box → recipient
+PASS owner story → recipient
+PASS owner book → recipient
+PASS invitation, resume draft, wedding design
+PASS logout restores public checkout, original code valid

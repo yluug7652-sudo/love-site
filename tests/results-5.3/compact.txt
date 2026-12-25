@@ -1,0 +1,2 @@
+width 320 320
+PASS 320px, clipboard, expired credentials

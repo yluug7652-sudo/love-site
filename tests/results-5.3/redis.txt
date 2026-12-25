@@ -1,0 +1,2 @@
+Redis PASS real Lua race + 10 photos + idempotency
+Redis PASS all 15 templates

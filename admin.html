@@ -10,24 +10,42 @@
 <link rel="stylesheet" href="/assets/css/base.css">
 <link rel="stylesheet" href="/assets/css/admin.css">
 <meta name="robots" content="noindex,nofollow">
-<title>Модерация — LOVE CARDS</title>
+<title>Панель управления — LOVE CARDS</title>
 <script type="module" src="/assets/js/admin.js"></script>
 </head>
 <body>
 <header class="site-header"><div class="container bar">
 <a class="logo" href="/" aria-label="LOVE CARDS — на главную"><span class="heart"><svg class="i"><use href="/assets/img/icons.svg#i-heartFill"/></svg></span><span class="word">LOVE CARDS</span></a>
-<span class="admin-label">Модерация</span><div class="header-actions"><button class="btn btn-ghost btn-icon theme-btn" type="button" data-theme-toggle aria-label="Сменить тему"><svg class="i sun"><use href="/assets/img/icons.svg#i-sun"/></svg><svg class="i moon"><use href="/assets/img/icons.svg#i-moon"/></svg></button><button class="btn btn-secondary" id="logout" hidden>Выйти</button></div>
+<span class="admin-label">Управление</span><div class="header-actions"><button class="btn btn-ghost btn-icon theme-btn" type="button" data-theme-toggle aria-label="Сменить тему"><svg class="i sun"><use href="/assets/img/icons.svg#i-sun"/></svg><svg class="i moon"><use href="/assets/img/icons.svg#i-moon"/></svg></button><button class="btn btn-secondary" id="logout" hidden>Выйти</button></div>
 </div></header>
 <main class="container admin-main">
-<div class="section-head"><div><span class="eyebrow">Бережное пространство</span><h1 class="h1">Панель модератора</h1></div><p class="muted small">Проверяйте контекст.<br>За каждой открыткой — чьи-то чувства.</p></div>
+<div class="section-head"><div><span class="eyebrow">Бережное пространство</span><h1 class="h1">Панель управления</h1></div><p class="muted small">Создавайте подарки, выдавайте коды<br>и проверяйте обращения.</p></div>
 <section class="panel login-panel" id="login"><div class="login-mark"><svg class="i"><use href="/assets/img/icons.svg#i-shield"/></svg></div><h2 class="h2">Только для модератора</h2><p class="muted">Введите ADMIN_TOKEN. Токен остаётся в этой вкладке и не попадает в адрес ссылки.</p><form id="login-form"><div class="field"><label for="token">Токен доступа</label><input class="input" id="token" type="password" autocomplete="off" required spellcheck="false"></div><button class="btn btn-primary btn-block" type="submit" id="login-submit">Войти</button></form></section>
 <p id="status" class="admin-status" role="status" aria-live="polite"></p>
 <section id="workspace" hidden aria-label="Рабочая область">
-<div class="stats"><div><strong id="stat-recent">—</strong><span>Последних сохранённых ID</span></div><div><strong id="stat-reports">—</strong><span>Открыток с жалобами</span></div><div><strong id="stat-errors">—</strong><span>Ошибок в журнале</span></div></div>
-<details class="panel"><summary>Коды Premium</summary>
-<p>Один код даёт право создать одну ссылку в течение 30 дней. Скопируйте его сейчас. Повторный просмотр недоступен.</p>
+<section class="owner-tools panel" aria-labelledby="create-heading">
+<div class="owner-heading"><h2 class="h2" id="create-heading">Создать подарок</h2><span>✦ Premium без кода</span></div>
+<p class="muted small">Выберите формат. Все стили и эффекты доступны сразу.</p>
+<div id="owner-formats"></div>
+<div class="owner-drafts">
+<button type="button" class="btn btn-secondary btn-sm" id="resume-card" hidden>Продолжить подарок</button>
+<button type="button" class="btn btn-secondary btn-sm" id="resume-inv" hidden>Продолжить приглашение</button>
+</div>
+</section>
+<details class="panel owner-codes"><summary>Коды Premium <span>Для других авторов</span></summary>
+<ol>
+<li>Выпустите код и сразу скопируйте его. Восстановить код позже нельзя.</li>
+<li>Передайте код тому, кто будет создавать подарок. Никому не передавайте пароль от админки.</li>
+<li>Автор выбирает Premium и вводит код при создании ссылки. Получателю достаточно открыть ссылку.</li>
+</ol>
+<p class="small muted">Один код действует 30 дней и подходит для одной ссылки. Предпросмотр и создание бесплатных подарков код не расходуют. Готовая ссылка продолжит работать после истечения срока кода.</p>
 <button type="button" class="btn btn-primary" id="issue-code">Выпустить код</button>
-<input class="input" aria-label="Одноразовый код Premium" id="issued-code" readonly hidden autocomplete="off"></details>
+<div class="issued-row" id="issued-row" hidden>
+<input class="input" aria-label="Одноразовый код Premium" id="issued-code" readonly autocomplete="off" spellcheck="false">
+<button class="btn btn-secondary" type="button" id="copy-code">Скопировать код</button>
+</div>
+<p class="hint" id="code-status" role="status"></p></details>
+<div class="stats"><div><strong id="stat-recent">—</strong><span>Последних сохранённых ID</span></div><div><strong id="stat-reports">—</strong><span>Открыток с жалобами</span></div><div><strong id="stat-errors">—</strong><span>Ошибок в журнале</span></div></div>
 <div class="admin-toolbar"><nav class="admin-tabs" aria-label="Разделы модерации"><button type="button" data-view="reports" aria-pressed="true">Жалобы</button><button type="button" data-view="recent" aria-pressed="false">Последние</button><button type="button" data-view="lookup" aria-pressed="false">Найти</button><button type="button" data-view="errors" aria-pressed="false">Ошибки сервера</button><button type="button" data-view="metrics" aria-pressed="false">Аналитика</button><button type="button" data-view="pro" aria-pressed="false">Интерес к Pro</button></nav><button id="refresh" class="btn btn-secondary btn-icon" aria-label="Обновить"><svg class="i"><use href="/assets/img/icons.svg#i-refresh"/></svg></button></div>
 <form class="lookup panel" id="lookup-form" hidden><div class="field"><label for="lookup">Ссылка на открытку, приглашение или ID</label><input id="lookup" class="input" placeholder="https://site/#c-…" autocomplete="off" spellcheck="false"></div><button class="btn btn-primary" type="submit">Найти</button></form>
 <div class="view-heading"><h2 id="view-title" class="h2">Жалобы</h2><button id="clear-errors" class="btn btn-danger" hidden>Очистить журнал</button></div>

@@ -1,3 +1,4 @@
+import { draftName, isStudioOwner, publish, studioBanner } from '../premium/studio.js';
 import { options, extras } from '../premium/catalog.js';
 import { controls, authorize, showPlan } from '../premium/ui.js';
 import { compactVoice } from '../premium/voice.js';
@@ -17,7 +18,7 @@ import { mountArt } from './pixel.js';
 import { playMelody, stopMelody } from './music.js';
 
 const STEPS = ['Выбор', 'Слова', 'Медиа', 'Оформление', 'Превью', 'Ссылка'];
-const DRAFT = 'card-draft';
+const DRAFT = draftName('card-draft');
 let M = blank(), step = 1, lock = '', created = null, pollT = 0, inited = false;
 const MEDIA = new Map(); // ключ → {url, id, state:'up'|'ok'|'err', p, blob, type, up}
 let decoding = 0, mediaSeq = 0, tplCat = 'all';
@@ -291,7 +292,7 @@ function renderPhotos() {
   const st = M.photos.map((k) => MEDIA.get(k)).filter(Boolean);
   const up = st.filter((m) => m.state === 'up').length, er = st.filter((m) => m.state === 'err').length;
   $('photo-hint').className = 'hint' + (er ? ' err' : '');
-  $('photo-hint').textContent = up ? 'Загружаю фото…' : er ? 'Не удалось загрузить ' + er + ' фото — нажми на него, чтобы повторить, или удали.' : st.length ? 'Фото сохранены ✓' + (st.length>3?' · Для ссылки нужен Premium':'') : '';
+  $('photo-hint').textContent = up ? 'Загружаю фото…' : er ? 'Не удалось загрузить ' + er + ' фото — нажми на него, чтобы повторить, или удали.' : st.length ? 'Фото сохранены ✓' + (st.length>3&&!isStudioOwner?' · Для ссылки нужен Premium':'') : '';
 }
 function onPhotoChange(soft) { renderPhotos(); if (!soft) changed(); }
 
@@ -504,7 +505,7 @@ async function createLink() {
       pendingRequest = { signature, body: { data: encodeCard(M2, note, locked ? 2 : 0), rid: rand62(43) } };
     }
     if (!await authorize(M2,pendingRequest.body)) { $('create-hint').textContent='Можно продолжить редактирование.';return; }
-    const r = await call('/api/cards', { method: 'POST', body: pendingRequest.body, retry: 1 });
+    const r = await publish(pendingRequest.body);
     if(r.status===402) delete pendingRequest.body.code;
     if (!r.ok) creationError(r.status);
     let link = '', id = '', key = '';
@@ -514,6 +515,7 @@ async function createLink() {
       for (const [k, m] of MEDIA) if (ids.includes(m.id) && m.blob) { m.state = 'err'; m.err = 'Файл устарел'; }
       syncAll(); $('create-hint').textContent = 'Некоторые файлы устарели — загрузите их заново на шаге «Медиа».'; $('create-hint').className = 'hint err'; return;
     } else if (r.status === 0 || r.status >= 500) {
+      if (isStudioOwner) { $('create-hint').textContent=r.error+' Повторите сохранение.';$('create-hint').className='hint err';return; }
       if (extras(M2).length) { $('create-hint').textContent=r.error+' Повтори сохранение с тем же кодом.';$('create-hint').className='hint err';return; }
       if (M.when || usedKeys.length) {
         $('create-hint').textContent = r.error + ' Чтобы сохранить файлы и дату открытия, повтори создание короткой ссылки.';
@@ -592,6 +594,7 @@ export async function deleteCard(e) {
 function initStudio() {
   if (inited) return; inited = true;
   
+  studioBanner(document.querySelector('.studio-main'));
   syncPremium=controls(()=>M,changed);
   buildStepper(); buildStep1(); buildStep2(); buildStep3(); buildStep4();
   $('create-btn').onclick = createLink;
