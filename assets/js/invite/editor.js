@@ -1,5 +1,6 @@
+import { setupSteps } from './steps.js';
 import { $, el, icon, qsa, ls, debounce } from '../core/dom.js';
-import { upload } from '../core/api.js';
+import { upload, mediaUrl, MID_RE } from '../core/api.js';
 import { openModal, toast } from '../core/ui.js';
 import { fresh, OCC, STY, FNT, SAMPLE, parseExt, localDate } from './model.js';
 import { buildInvitation, envelope } from './render.js';
@@ -21,7 +22,7 @@ export function initEditor(onCreate) {
   $('es').classList.toggle('err',!!$('ext').value.trim()&&!m.ext);
   return m;
  };
- const save=()=>{const d={f:{},rsv:$('rsv').checked,occ:m.occ,sty:m.style,cols:m.cols,prog:qsa('.program-row',$('prog')).map(r=>[r.querySelector('.pt').value,r.querySelector('.px').value])};FIELDS.forEach(k=>d.f[k]=$(k).value);return ls.set('inv-draft',d);};
+ const save=()=>{const d={f:{},photos:m.photos,rsv:$('rsv').checked,occ:m.occ,sty:m.style,cols:m.cols,prog:qsa('.program-row',$('prog')).map(r=>[r.querySelector('.pt').value,r.querySelector('.px').value])};FIELDS.forEach(k=>d.f[k]=$(k).value);return ls.set('inv-draft',d);};
  const render=()=>{$('stage').replaceChildren(buildInvitation(read(),{prev:true,urls:photos.filter(p=>p.url).map(p=>p.url)}));};
  const later=debounce(render,150);
  const refresh=(now=false)=>{read();const saved=save();if(!saved)$('note').textContent='Не удалось сохранить черновик в этом браузере. Не закрывайте страницу до создания ссылки.';if(now)render();else later();};
@@ -64,7 +65,7 @@ export function initEditor(onCreate) {
     if(!r.ok){p.error=true;messages.push(r.error+' Удалите фото и добавьте его заново.');}
     else p.id=r.id;
    }catch{messages.push('Не удалось открыть «'+f.name+'». Возможно, формат не поддерживается браузером. Сохраните фото как JPEG и попробуйте снова.');}
-   renderThumbs();
+   renderThumbs();read();save();
   }
   busy=false;$('mk').disabled=false;$('photo-progress').hidden=true;renderThumbs();refresh(true);
   $('ps').textContent=messages.join(' ')||'Фото загружены и готовы к отправке ✓';$('ps').classList.toggle('err',!!messages.length);
@@ -84,15 +85,23 @@ export function initEditor(onCreate) {
  $('pv').addEventListener('click',showPreview);$('preview-top').addEventListener('click',showPreview);
  FIELDS.forEach(k=>{$(k).addEventListener('input',()=>refresh());$(k).addEventListener('change',()=>refresh());});$('rsv').addEventListener('change',()=>refresh());
  $('invite-form').addEventListener('submit',async e=>{
-  e.preventDefault();read();if(busy)return;
+  e.preventDefault();read();if(busy||$('mk').disabled)return;
   if(photos.some(p=>!p.id)){$('note').textContent='Не все фото загрузились. Удалите их и добавьте заново перед созданием ссылки.';return;}
   if($('ext').value.trim()&&!m.ext){$('ext').focus();$('note').textContent='Проверьте ссылку на песню или очистите поле.';return;}
-  $('mk').disabled=true;$('mk').classList.add('is-loading');$('note').textContent='Бережно собираем приглашение…';
-  try{await onCreate(structuredClone(m));}catch{$('note').textContent='Не удалось создать приглашение. Черновик сохранён, попробуйте ещё раз.';}
-  finally{$('mk').disabled=false;$('mk').classList.remove('is-loading');}
+  $('invite-form').inert=true;$('mk').disabled=true;$('mk').classList.add('is-loading');$('note').textContent='Бережно собираем приглашение…';
+  try{if(await onCreate(JSON.parse(JSON.stringify(m)))) {
+    ls.del('inv-draft');
+    if(photos.length){
+      photos.forEach(p=>URL.revokeObjectURL(p.url)); photos=[]; renderThumbs();render();
+      $('ps').textContent='Фотографии сохранены в приглашении. Для следующей ссылки выберите фото заново.';
+    }
+  }}catch{$('note').textContent='Не удалось создать приглашение. Черновик сохранён, попробуйте ещё раз.';}
+  finally{$('invite-form').inert=false;$('mk').disabled=false;$('mk').classList.remove('is-loading');}
  });
  const d=ls.get('inv-draft');
  if(d&&typeof d==='object'){
+  photos=(Array.isArray(d.photos)?d.photos:[]).filter(id=>MID_RE.test(id)).slice(0,3).map(id=>({id,url:mediaUrl(id)}));
+  renderThumbs();
   FIELDS.forEach(k=>{if(typeof d.f?.[k]==='string')$(k).value=d.f[k];});
   if(/T\d\d:\d\d$/.test(d.f?.edt||''))$('edt').value=d.f.edt.slice(-5);
   if(!FNT.some(f=>f[0]===$('fnt').value))$('fnt').value='script';
@@ -101,7 +110,18 @@ export function initEditor(onCreate) {
   m.cols=(Array.isArray(d.cols)?d.cols:[]).filter(x=>/^#[0-9a-f]{6}$/i.test(x)).slice(0,5);
   (Array.isArray(d.prog)?d.prog:[]).slice(0,10).filter(Array.isArray).forEach(p=>addProg(String(p[0]||'').slice(0,8),String(p[1]||'').slice(0,100)));
  }
- pressed('occ',m.occ);pressed('sty',m.style);pressed('frmp',$('frm').value);fontSync();renderCols();setPh();render();return {read};
+ pressed('occ',m.occ);pressed('sty',m.style);pressed('frmp',$('frm').value);fontSync();renderCols();setPh();render();setupSteps();
+ if(location.hash==='#wedding'){
+   history.replaceState(null,'',location.pathname);
+   if(!d || confirm('Заменить черновик свадебным примером?')){
+     photos=[];renderThumbs();
+     FIELDS.forEach(k=>$(k).value='');
+     $('frm').value='vy'; $('rmx').value='2'; $('fnt').value='script'; fontSync(); pressed('frmp','vy');
+     $('occ').querySelector('[data-v=wedding]').click();
+     $('sty').querySelector('[data-v=wedding]').click(); $('fill').click();
+   }
+ }
+ return {read};
 }
 async function shrink(file) {
  const url=URL.createObjectURL(file),im=new Image();

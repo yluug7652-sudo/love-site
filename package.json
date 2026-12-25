@@ -1,11 +1,13 @@
 {
   "name": "love-cards",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node scripts/build.js",
     "dev": "node dev/server.js",
     "test": "node --test tests/api.test.js",
+    "test:launch": "python3 tests/launch.py",
     "test:e2e": "python3 tests/e2e.py"
   },
   "dependencies": {

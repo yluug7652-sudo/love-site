@@ -21,3 +21,13 @@
 @media(max-width:979px){.invite-workspace{display:flex;flex-direction:column}.preview-column{width:min(100%,500px);margin:0 auto}.preview-column #stage{max-height:620px;overflow:auto;padding:4px 8px 24px}.viewer .preview-column{width:100%}.viewer .preview-column #stage{max-height:none;overflow:visible;padding:0}.invite-intro{padding-top:40px;padding-bottom:32px;gap:22px}.invite-intro .intro-detail{max-width:100%}.mobile-preview{display:inline-flex;font-size:12px;padding-inline:15px}.intro-actions>.btn-ghost{font-size:12px;padding-inline:12px}}
 @media(max-width:420px){.invite-intro .display{font-size:45px}.template-swatch{height:80px}.invite-paper{padding-inline:22px}.program-row{grid-template-columns:70px minmax(0,1fr) 44px}.organizer{padding:20px 16px}.create-actions>.btn{font-size:12px;padding-inline:10px}.envelope{height:210px}.viewer .invite-main{padding-inline:14px}.viewer .paper-title{font-size:42px}}
 @media(prefers-reduced-motion:reduce){.inv-paper,.envelope *{animation:none;transition:none}}
+
+.invite-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;scroll-margin-top:10px}
+.invite-steps button{display:grid;justify-items:start;align-content:start;border:0;border-bottom:3px solid transparent;color:var(--mute);background:none;font:700 14px/1.35 var(--f-ui);text-align:left;gap:4px;padding:10px 4px 14px;cursor:pointer}
+.invite-steps button span{font:italic 600 24px/1 var(--f-display)}
+.invite-steps [aria-current=step]{border-color:var(--accent);color:var(--deep)}
+.invite-move{display:flex;gap:12px}
+.invite-move button{flex:1;min-height:48px}
+#editor{min-width:0;width:100%}
+#invite-form .editor-section{animation:step-in .24s var(--ease)}
+@media(max-width:600px){.invite-intro{padding:26px 0;gap:16px}.invite-intro .small{display:none}.invite-steps button{font-size:13px}.create-actions>.btn{font-size:14px}.editor-section{padding:18px 0}}

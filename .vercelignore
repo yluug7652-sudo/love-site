@@ -3,3 +3,6 @@ tests
 *.md
 README-*.txt
 *.zip
+
+public
+.env*

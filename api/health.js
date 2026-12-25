@@ -4,5 +4,5 @@ import { redis, send, wrap } from '../lib/server.js';
 export default wrap(async (req, res) => {
   let storage = 'ok';
   try { await redis().ping(); } catch (e) { storage = e && e.message === 'NO_STORAGE' ? 'not_configured' : 'down'; }
-  return send(res, storage === 'ok' ? 200 : 503, { ok: storage === 'ok', storage, admin: (process.env.ADMIN_TOKEN || '').length >= 12, version: '4.0.0' });
+  return send(res, storage === 'ok' ? 200 : 503, { ok: storage === 'ok', storage, admin: (process.env.ADMIN_TOKEN || '').length >= 12, version: '5.0.0' });
 }, 'health');

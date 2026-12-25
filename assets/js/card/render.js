@@ -30,8 +30,9 @@ function noteEl(text, o) {
   const p = el('p', { class: 'lc-note' });
   if (o.typing && !reduceMotion() && text) {
     let i = 0;
+    const letters = Array.from(text);
     const step = Math.max(12, Math.min(35, 7000 / text.length));
-    const t = setInterval(() => { if (!p.isConnected && i > 0) return clearInterval(t); p.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(t); }, step);
+    const t = setInterval(() => { if (!p.isConnected && i > 0) return clearInterval(t); p.textContent += letters[i++]; if (i >= letters.length) clearInterval(t); }, step);
   } else p.textContent = text;
   return p;
 }
@@ -77,11 +78,15 @@ function askBox(M, o) {
     no.style.transform = 'translate(' + (Math.random() - 0.5) * Math.min(w, 260) + 'px,' + (Math.random() - 0.5) * 70 + 'px)';
   };
   no.addEventListener('pointerenter', dodge); no.addEventListener('pointerdown', dodge); no.addEventListener('click', dodge);
-  yes.addEventListener('click', () => {
+  yes.addEventListener('click', async () => {
+    yes.disabled = true;
+    const error = await o.onYes?.();
+    yes.disabled = false;
+    if (error) { q.textContent = M.ask + ' ' + error; return; }
     ab.hidden = true;
-    q.textContent = o.mode === 'gift' ? 'Ура! Отправитель уже знает ♥' : 'Ура! Так получатель ответит «Да» ♥';
+    q.textContent = o.mode === 'gift' ? (o.cid ? 'Ура! Отправитель уже знает ♥' : 'Ура! ♥') : 'Ура! Так получатель ответит «Да» ♥';
     rain(); rain();
-    o.onYes && o.onYes();
+
   });
   return box;
 }
@@ -105,6 +110,21 @@ function artBlock(M, o) {
   const wrap = el('div', { class: 'lc-art' }, cv);
   const art = mountArt(cv, type.k, { dark: isDarkBg(M), still: o.still });
   if (o.burst) art.burst = 1;
+  if (M.t === 'ny-globe') {
+    wrap.classList.add('snow-globe');
+    wrap.append(decorLayer('snow') || '');
+    const shake = el('button', { type:'button', class:'globe-shake', 'aria-label':'Встряхнуть снежный шар' });
+    shake.onclick = () => {
+      art.burst = 1;
+      if (!reduceMotion()) {
+        wrap.animate?.([{transform:'rotate(-8deg)'},{transform:'rotate(8deg)'},{transform:'rotate(0)'}], {duration:450});
+        wrap.querySelectorAll('i').forEach(flake => {
+          flake.animate?.([{transform:'translateY(0)'},{transform:'translateY(-80px)'},{transform:'translateY(60px)'}], {duration:1300});
+        });
+      }
+    };
+    wrap.append(shake);
+  }
   if (type.k === 'letter') {
     const b = el('button', { type: 'button', class: 'lc-open', text: 'Открыть письмо' });
     b.onclick = () => { if (art.opened > 0) { art.opened = 0; b.textContent = 'Открыть письмо'; } else { art.opened = 0.01; b.textContent = 'Закрыть письмо'; } };
@@ -155,6 +175,7 @@ function renderLetter(M, o) {
   const c = shell(M, 'lc-letter');
   c.style.setProperty('--seal', seal[2]);
   const paper = el('div', { class: 'lt-paper' },
+    M.t === 'ny-tree' ? artBlock(M,o) : null,
     el('p', { class: 'lt-date', text: fmtDate(o.date || Date.now()) }),
     el('h2', { class: 'lc-to', text: (M.to ? M.to : 'Дорогой человек') + ',' }),
     noteEl(o.note, o), gallery(M.photos, o, 'lc-gal lt-gal'), sinceLine(M), fromLine(M) || el('p', { class: 'lc-from', text: 'С любовью ♥' }), askBox(M, o), embedEl(M.ext));
@@ -167,7 +188,7 @@ function renderLetter(M, o) {
   c.append(decorLayer(M.d.dc) || '', el('div', { class: 'lt-stage' }, env, hint), paper);
   paper.hidden = true;
   btn.onclick = () => {
-    c.classList.add('opening'); hint.hidden = true;
+    btn.disabled = true; c.classList.add('opening'); hint.hidden = true;
     const t = reduceMotion() ? 0 : 1400;
     setTimeout(() => { paper.hidden = false; c.classList.add('is-open'); o.onOpen && o.onOpen(); rain(18); }, t);
   };
@@ -206,7 +227,7 @@ function fmtEv(d) {
 }
 function renderStory(M, o) {
   const c = shell(M, 'lc-story');
-  const ev = M.p && M.p.length ? M.p : o.mode === 'gift' ? [] : STORY_SAMPLE;
+  const ev = M.p || [];
   const head = el('header', { class: 'st-head' }, el('p', { class: 'eyebrow', text: 'Наша история' }), el('h2', { class: 'lc-to', text: M.to || 'Для тебя' }));
   const ol = el('ol', { class: 'st-line' });
   ev.forEach((e, i) => {
@@ -225,10 +246,10 @@ function renderStory(M, o) {
   return c;
 }
 
-export const BOOK_SAMPLE = [['Глава 1. Мы', 'Здесь начинается наша книга.', '', ''], ['Глава 2. Ты', 'Что я люблю в тебе больше всего…', '', '']];
+export const BOOK_SAMPLE = [['Глава 1. Мы', 'Мы хотели выпить по чашке кофе. Потом закрылась кофейня, и мы ещё три часа шли пешком.', '', ''], ['Глава 2. Ты', 'Ты всегда отдаёшь мне самую хрустящую корочку. Даже когда думаешь, что я не замечаю.', '', '']];
 function renderBook(M, o) {
   const c = shell(M, 'lc-book');
-  const pagesData = M.p && M.p.length ? M.p : o.mode === 'gift' ? [] : BOOK_SAMPLE;
+  const pagesData = M.p || [];
   const pages = [];
   pages.push(el('section', { class: 'bk-page bk-cover' }, el('p', { class: 'eyebrow', text: 'Книга для тебя' }), el('h2', { class: 'lc-to', text: M.to || 'Для тебя' }), artBlock(M, o), el('p', { class: 'bk-tip', text: 'Листай →' })));
   pagesData.forEach((p, i) => {
@@ -276,6 +297,7 @@ export function renderThumb(tpl) {
   const t = TYPES.findIndex((x) => x.k === tpl.k);
   const cv = el('canvas', { class: 'lc-cv', width: 56, height: 56, 'aria-hidden': 'true' });
   const box = el('div', { class: 'tpl-thumb lc', dataset: { bg: tpl.bg, fr: tpl.fr, dark: DARK_BGS.has(tpl.bg) ? '1' : '0' } }, el('div', { class: 'lc-art' }, cv));
+  if (tpl.id === 'ny-globe') box.firstChild.classList.add('snow-globe');
   mountArt(cv, TYPES[t < 0 ? 0 : t].k, { dark: DARK_BGS.has(tpl.bg), still: true });
   return box;
 }

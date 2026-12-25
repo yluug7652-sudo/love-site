@@ -2,11 +2,11 @@
 import { $, el, icon, ls, plural, reduceMotion } from '../core/dom.js';
 import { call, mediaUrl, ID_RE } from '../core/api.js';
 import { unseal } from '../core/crypto.js';
-import { rain, toast, openModal, loadCardFonts } from '../core/ui.js';
+import { rain, toast, openModal } from '../core/ui.js';
 import { renderGift } from './render.js';
 import { decodeCard } from './model.js';
 import { playMelody, stopMelody, isPlaying } from './music.js';
-import { MUS } from './data.js';
+import { MUS, tplById } from './data.js';
 
 const RX = ['❤️', '😍', '😘', '🥰', '🤗', '😊', '🥹', '🔥'];
 let audio = null;
@@ -38,7 +38,7 @@ function actions(M, o) {
   if (o.mode === 'preview') box.appendChild(el('p', { class: 'hint', style: { textAlign: 'center' }, text: 'Здесь получатель сможет поставить реакцию и ответить словами — ответы увидишь в «Моих открытках».' }));
   if (o.mode === 'gift') {
     box.appendChild(el('div', { class: 'make-own' }, el('p', { class: 'h3', text: 'Хочешь сделать такую же?' }),
-      el('a', { class: 'btn btn-primary', href: '/#create' }, icon('heart'), 'Сделать свою открытку')));
+      el('a', { class: 'btn btn-primary', href: '/#create-' + (tplById(M.t)?.id || M.f) }, icon('heart'), 'Сделать свою открытку')));
     if (o.cid) {
       const done = !!ls.raw('rp-' + o.cid);
       const r = el('button', { type: 'button', class: 'link-btn', style: { justifySelf: 'center' }, text: done ? 'Жалоба отправлена ✓' : 'Пожаловаться на открытку' });
@@ -60,8 +60,10 @@ function reactions(id) {
     if (sent.includes(e)) b.classList.add('on');
     b.onclick = async () => {
       if (b.classList.contains('on')) return;
-      b.classList.add('on'); sent.push(e); ls.set('rx-' + id, sent); rain(12);
+      b.disabled = true;
       const r = await call('/api/react', { method: 'POST', body: { id, type: 'react', emoji: e }, retry: 1 });
+      b.disabled = false;
+      if (r.ok) { b.classList.add('on'); sent.push(e); ls.set('rx-' + id, sent); rain(12); }
       m.textContent = r.ok ? 'Отправлено ♥' : r.error;
     };
     emo.appendChild(b);
@@ -73,7 +75,7 @@ function reactions(id) {
   ta.oninput = () => { cn.textContent = ta.value.length + ' / 500'; sb.disabled = !ta.value.trim(); };
   sb.onclick = async () => {
     const t = ta.value.trim().slice(0, 500); if (!t) return;
-    sb.classList.add('is-loading'); st.textContent = '';
+    if (sb.classList.contains('is-loading')) return; sb.classList.add('is-loading'); st.textContent = '';
     const r = await call('/api/react', { method: 'POST', body: { id, type: 'msg', text: t } });
     sb.classList.remove('is-loading');
     if (r.ok) { ta.value = ''; ta.oninput(); st.textContent = 'Ответ отправлен ♥ Можно написать ещё.'; st.className = 'hint ok'; rain(); }
@@ -104,13 +106,18 @@ function openReport(id, btn) {
 // Рисует открытку и кнопки под ней. o: {mode, cid, src, voiceSrc, note}
 export function mountGift(stage, M, o) {
   stopAll();
-  loadCardFonts();
+  
   const id = o.cid;
   const answered = id ? !!ls.raw('yes-' + id) : false;
   const card = renderGift(M, {
-    mode: o.mode, src: o.src, note: o.note ?? M.note, typing: true, burst: true, answered,
-    onYes: () => { if (o.mode === 'gift' && id) { ls.set('yes-' + id, '1'); call('/api/react', { method: 'POST', body: { id, type: 'yes' }, retry: 1 }); } },
-    onOpen: () => {},
+    mode: o.mode, cid: id, src: o.src, note: o.note ?? M.note, typing: true, burst: true, answered,
+    onYes: async () => {
+      if (o.mode !== 'gift' || !id) return;
+      const r = await call('/api/react', { method: 'POST', body: { id, type: 'yes' }, retry: 1 });
+      if (!r.ok) return r.error;
+      ls.set('yes-' + id, '1');
+    },
+    onOpen: o.onOpen,
   });
   stage.replaceChildren(card, actions(M, o));
   if (o.mode === 'gift' && M.f !== 'box' && M.f !== 'letter') rain();
@@ -123,10 +130,31 @@ function stateMsg(stage, ico, title, text, btn) {
     el('a', { class: 'btn btn-primary', href: '/#create' }, icon('heart'), 'Сделать свою открытку')));
 }
 
-let gateT = 0;
+let gateT = 0, sequence = 0;
+export function leaveGift() { sequence++; clearInterval(gateT); stopAll(); }
+function countdown(stage, when, now, finish) {
+  const cells = ['дней', 'часов', 'минут', 'секунд'].map(u => {
+    const b = el('b', { text: '0' });
+    return [el('div', null, b, el('small', { text: u })), b];
+  });
+  stage.replaceChildren(el('div', { class: 'gate' },
+    el('p', { class: 'eyebrow', text: 'Ещё немного терпения' }),
+    el('h2', { class: 'big', text: 'Твой подарок откроется' }),
+    el('p', { class: 'muted', text: new Date(when).toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' }) }),
+    el('div', { class: 'cd' }, cells.map(c => c[0]))));
+  const deadline = Date.now() + when - now;
+  function tick() {
+    const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].forEach((v, i) => { cells[i][1].textContent = v; });
+    if (!s) { clearInterval(gateT); finish(); }
+  }
+  gateT = setInterval(tick, 1000);
+  tick();
+}
 export async function openGift(stage, hash) {
-  clearInterval(gateT);
-  stopAll();
+  leaveGift();
+  const current = sequence;
+  document.title = 'Для тебя подарок ♥ — LOVE CARDS';
   stage.replaceChildren(el('div', { class: 'skeleton gift-skel', 'aria-label': 'Загрузка открытки' }));
   let M = null, cid = '';
   if (hash.startsWith('g-')) M = decodeCard(hash.slice(2));
@@ -134,6 +162,8 @@ export async function openGift(stage, hash) {
     cid = hash.slice(2);
     if (!ID_RE.test(cid)) return stateMsg(stage, 'link', 'Ссылка повреждена', 'Похоже, ссылка скопирована не полностью. Попроси отправить её ещё раз.');
     const r = await call('/api/cards?id=' + encodeURIComponent(cid), { retry: 2 });
+    if (current !== sequence) return;
+    if (r.ok && r.data.when) return countdown(stage, r.data.when, r.data.now, () => openGift(stage, hash));
     if (r.ok && r.data && typeof r.data.data === 'string') M = decodeCard(r.data.data);
     else if (r.status === 404) return stateMsg(stage, 'trash', 'Открытка не найдена', 'Её удалили, или ссылка скопирована не полностью.');
     else if (r.status === 451) return stateMsg(stage, 'flag', 'Открытка скрыта', 'Эта открытка скрыта после жалоб и ждёт проверки модератора.');
@@ -144,14 +174,22 @@ export async function openGift(stage, hash) {
     }
   }
   if (!M) return stateMsg(stage, 'link', 'Ссылка повреждена', 'Эта открытка не открылась: ссылка повреждена или скопирована не полностью.');
-  document.title = (M.to ? M.to + ', ' : '') + 'для тебя открытка ♥';
+
   const o = { mode: 'gift', cid, src: (mid) => mediaUrl(mid), voiceSrc: M.voice ? mediaUrl(M.voice) : '' };
   // счётчик открытий: один раз с устройства, свои открытия не считаем
-  if (cid && !ls.raw('op-' + cid) && !ls.raw('mine-' + cid)) { ls.set('op-' + cid, '1'); call('/api/react', { method: 'POST', body: { id: cid, type: 'open' } }); }
-  const show = (note) => mountGift(stage, M, { ...o, note });
+  o.onOpen = async () => {
+    if (current !== sequence || !cid || ls.raw('op-' + cid) || ls.raw('mine-' + cid)) return;
+    const r = await call('/api/react', { method: 'POST', body: { id: cid, type: 'open' }, retry: 1 });
+    if (r.ok) ls.set('op-' + cid, '1');
+  };
+  const show = (note) => {
+    if (current !== sequence) return;
+    mountGift(stage, M, { ...o, note });
+    if (!['letter','box'].includes(M.f)) o.onOpen();
+  };
   const unlock = () => {
     if (!M.lk) return show(M.note);
-    const inp = el('input', { class: 'input', placeholder: 'Кодовая фраза', autocomplete: 'off', 'aria-label': 'Кодовая фраза' });
+    const inp = el('input', { class: 'input', type: 'password', placeholder: 'Кодовая фраза', autocomplete: 'off', 'aria-label': 'Кодовая фраза' });
     const b = el('button', { type: 'button', class: 'btn btn-primary' }, 'Открыть');
     const msg = el('p', { class: 'hint', style: { margin: 0 } });
     const go = async () => {
@@ -167,17 +205,6 @@ export async function openGift(stage, hash) {
       el('div', { class: 'unlock' }, inp, b), msg));
     setTimeout(() => inp.focus({ preventScroll: true }), 50);
   };
-  if (M.when && M.when > Date.now()) {
-    const cells = ['дней', 'часов', 'минут', 'секунд'].map((u) => { const b = el('b', { text: '0' }); return [el('div', null, b, el('small', { text: u })), b]; });
-    stage.replaceChildren(el('div', { class: 'gate' }, el('p', { class: 'eyebrow', text: 'Ещё немного терпения' }), el('h2', { class: 'big', text: (M.to ? M.to + ', т' : 'Т') + 'вой подарок откроется' }),
-      el('p', { class: 'muted', style: { margin: 0 }, text: new Date(M.when).toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' }) }), el('div', { class: 'cd' }, cells.map((c) => c[0]))));
-    const tick = () => {
-      const s = Math.max(0, Math.floor((M.when - Date.now()) / 1000));
-      [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].forEach((v, i) => { cells[i][1].textContent = v; });
-      if (s <= 0) { clearInterval(gateT); rain(); unlock(); }
-    };
-    tick(); gateT = setInterval(tick, 1000);
-    return;
-  }
+  if (!cid && M.when > Date.now()) return countdown(stage, M.when, Date.now(), unlock);
   unlock();
 }

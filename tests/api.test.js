@@ -265,3 +265,87 @@ test('статика: cleanUrls, заголовки безопасности, з
   assert.equal((await fetch(B + '/privacy.html', { redirect: 'manual' })).status, 308);
   assert.equal((await fetch(B + '/lib/server.js')).status, 404);
 });
+
+test('v5: повтор запроса после потери ответа возвращает исходный ключ и ссылку',async()=>{
+  const rid='U'.repeat(43), data=encode(card());
+  const results=await Promise.all([1,2,3].map(()=>post('/api/cards',{data,rid}).then(r=>r.json())));
+  assert.equal(results[0].key,rid);
+  assert.ok(results.every(x=>x.id===results[0].id));
+  const a=card(); a[1]='Другое имя';
+  assert.equal((await post('/api/cards',{data:encode(a),rid})).status,409);
+  assert.ok(!keys().some(k=>k.includes(rid)));
+  assert.equal(dev.mock.db.get('cmeta:'+results[0].id).v.get('plan'),'FREE');
+});
+
+test('v5: дата открытия защищена сервером, включая медиа и реакции',async()=>{
+  const res=await fetch(B+'/api/media',{method:'POST',headers:H({'content-type':'image/jpeg'}),body:JPEG});
+  const mid=(await res.json()).id;
+  const a=card(); a[7]=Date.now()+60000; a[10]=[mid];
+  const {id}=await (await post('/api/cards',{data:encode(a)})).json();
+  const gate=await (await get('/api/cards?id='+id)).json();
+  assert.deepEqual(Object.keys(gate).sort(),['now','when']);
+  assert.equal(gate.when,a[7]);
+  assert.equal((await get('/api/media?id='+mid)).status,404);
+  assert.equal((await post('/api/react',{id,type:'open'})).status,404);
+  a[7]=Date.now()-1; put(dev.mock,'c:'+id,encode(a));
+  assert.equal((await get('/api/media?id='+mid)).status,200);
+  assert.equal((await (await get('/api/cards?id='+id)).json()).data,encode(a));
+  put(dev.mock,'hid:'+id,'1');
+  assert.equal((await get('/api/media?id='+mid)).status,404);
+  assert.equal((await get('/api/media?id='+mid,{authorization:'Bearer admin-token-for-local-tests-123'})).status,200);
+});
+
+test('v5: медиа страниц сверяются с перечнем и не делятся между двумя подарками',async()=>{
+  const res=await fetch(B+'/api/media',{method:'POST',headers:H({'content-type':'image/jpeg'}),body:JPEG});
+  const mid=(await res.json()).id;
+  const a=card({f:'book',p:[['Глава','Строка',mid,'']]});
+  assert.equal((await post('/api/cards',{data:encode(a)})).status,400);
+  a[15].m=[mid];
+  const results=await Promise.all([1,2].map(()=>post('/api/cards',{data:encode(a)})));
+  assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
+  for(const [i,v] of [[0,80],[2,'x'.repeat(501)],[7,'завтра'],[15,{f:'story',p:Array(9).fill(['','x','y',''])}]]){
+    const bad=card();bad[i]=v;
+    assert.equal((await post('/api/cards',{data:encode(bad)})).status,400);
+  }
+});
+
+test('v5: конкурентные реакции и первые ответы RSVP',async()=>{
+  const {id}=await (await post('/api/cards',{data:inv()})).json();
+  const votes=await Promise.all(['yes','no'].map(a=>post('/api/rsvp',{id,name:'Таня',a})));
+  assert.deepEqual(votes.map(x=>x.status).sort(),[200,409]);
+  await Promise.all(Array.from({length:6},()=>post('/api/react',{id,type:'open'})));
+  assert.equal((await (await get('/api/react?id='+id)).json()).o,1);
+});
+
+test('v5: события принимают только разрешённую пару, сводка доступна администратору',async()=>{
+  const event={event:'template',value:'rom-heart'};
+  for (const body of [{...event,note:'текст'},{event:'template',value:'аноним'},{event:'__proto__',value:'x'},{event:'visit',value:'#c-abc123def'}])
+    assert.equal((await post('/api/events',body)).status,400);
+  assert.equal((await post('/api/events',event)).status,204);
+  assert.equal((await get('/api/admin?view=metrics')).status,401);
+  const data=await (await get('/api/admin?view=metrics',{authorization:'Bearer admin-token-for-local-tests-123'})).json();
+  assert.equal(data.totals['template:rom-heart'],1);
+  const key=keys().find(k=>k.startsWith('metrics:'));
+  assert.ok(dev.mock.db.get(key).exp>Date.now());
+});
+
+test('v5: тарифы бесплатны при создании, оплата не активна',async()=>{
+  const {plans,quote,creationPlan}=await import('../lib/plans.js');
+  assert.ok(plans.FREE.features.every(k=>plans.PREMIUM.features.includes(k)));
+  assert.equal(quote('PREMIUM').amount,14900);
+  assert.equal(quote('PREMIUM').checkoutEnabled,false);
+  assert.equal(creationPlan().amount,0);
+});
+
+test('v5: публичные URL и метаданные без личных ссылок',async()=>{
+  const xml=await (await get('/sitemap.xml')).text();
+  assert.doesNotMatch(xml,/#|admin|api\//);
+  const urls=[...xml.matchAll(/<loc>https:\/\/love-justforu.vercel.app([^<]+)<\/loc>/g)];
+  assert.ok(urls.length===16||urls.length===9);
+  for (const [,url] of urls) {
+    const page=await get(url); assert.equal(page.status,200);
+    const text=await page.text(); assert.match(text,/<title>.+<\/title>/);
+    assert.match(text,/name="description"/);
+    if(url!=='/privacy')assert.match(text,/og:image/);
+  }
+});

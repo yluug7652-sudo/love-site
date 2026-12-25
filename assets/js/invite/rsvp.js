@@ -1,3 +1,4 @@
+import { track } from '../analytics.js';
 import { el, ls, plural } from '../core/dom.js';
 import { call } from '../core/api.js';
 import { T } from './model.js';
@@ -40,6 +41,7 @@ export function buildRsvp(m,o) {
    if([403,410,451].includes(r.status))send.disabled=true;
    status.className='hint err';return;
   }
+  track('rsvp','sent');
   ls.set('rv-'+o.id,{n:nm.value.trim(),a:ans,t:r.data.t});
   status.className='hint ok'; status.textContent=ans==='no'?'Спасибо за ответ. Жаль, что не получится.':T(m,'Ответ отправлен. Ждём вас!','Ответ отправлен. Ждём тебя!');
  });

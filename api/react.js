@@ -1,5 +1,6 @@
+import { COUNT } from '../lib/atomic.js';
 // Реакции, ответ «Да», счётчик открытий и ответы словами.
-import { redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, sha, clientIp, wrap, isId, cardKey, keyOk, cleanText, toObj } from '../lib/server.js';
+import { redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, sha, clientIp, wrap, isId, cardKey, keyOk, cleanText, toObj, opensAt } from '../lib/server.js';
 
 const EMOJI = ['❤️', '😍', '😘', '🥰', '🤗', '😊', '🥹', '🔥'];
 const MAX_TEXT = 500; // длина ответа словами
@@ -28,6 +29,7 @@ export default wrap(async (req, res) => {
     if (await overMisses(req, 'miss', 60)) return tooMany(res);
     if (await limited(req, 'rget', 1500)) return tooMany(res);
     const key = cardKey(req, u);
+    if (key && await overMisses(req, 'keybad', 20)) return tooMany(res);
     const [exists, raw, n] = await Promise.all([r.exists('c:' + id), r.hgetall('r:' + id), r.llen('rm:' + id)]);
     if (!Number(exists)) { await addMiss(req, 'miss'); return fail(res, 404, 'not_found', 'Открытка не найдена'); }
     const h = toObj(raw);
@@ -54,8 +56,8 @@ export default wrap(async (req, res) => {
       const t = cleanText(text, MAX_TEXT + 1, true);
       if (!t || t.length > MAX_TEXT) return fail(res, 400, 'bad_text', 'Ответ пустой или длиннее 500 символов');
       if (await limited(req, 'reply', 20)) return tooMany(res);
-      const [ex, hid] = await Promise.all([r.exists('c:' + id), r.get('hid:' + id)]);
-      if (!Number(ex)) return fail(res, 404, 'not_found', 'Открытка не найдена');
+      const [ex, hid] = await Promise.all([r.get('c:' + id), r.get('hid:' + id)]);
+      if (!ex || opensAt(ex)) return fail(res, 404, 'not_found', 'Открытка не найдена');
       if (hid) return fail(res, 451, 'hidden', 'Скрыто после жалоб');
       await r.lpush('rm:' + id, JSON.stringify({ t, ts: Date.now() }));
       await r.ltrim('rm:' + id, 0, MAX_REPLIES - 1);
@@ -64,12 +66,12 @@ export default wrap(async (req, res) => {
 
     const okType = type === 'open' || type === 'yes' || (type === 'react' && EMOJI.includes(emoji));
     if (!okType) return fail(res, 400, 'bad_type', 'Неизвестная реакция');
-    const [ex, hid] = await Promise.all([r.exists('c:' + id), r.get('hid:' + id)]);
-    if (!Number(ex)) return fail(res, 404, 'not_found', 'Открытка не найдена');
+    const [ex, hid] = await Promise.all([r.get('c:' + id), r.get('hid:' + id)]);
+    if (!ex || opensAt(ex)) return fail(res, 404, 'not_found', 'Открытка не найдена');
     if (hid) return fail(res, 451, 'hidden', 'Скрыто после жалоб');
     const w = who(req, id);
     const [set, member, field] = type === 'open' ? ['ro:', w, 'o'] : type === 'yes' ? ['ry:', w, 'y'] : ['re:', w + emoji, 'e:' + emoji];
-    if (await r.sadd(set + id, member)) await r.hincrby('r:' + id, field, 1);
+    if (!await r.eval(COUNT, ['c:'+id, 'hid:'+id, set+id, 'r:'+id], [member,field])) return fail(res,404,'not_found','Подарок недоступен');
     return send(res, 200, { ok: true });
   }
 

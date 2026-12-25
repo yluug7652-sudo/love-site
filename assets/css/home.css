@@ -266,3 +266,14 @@ details.more[open] summary::after{transform:rotate(180deg)}
 .state-msg .ico svg{width:28px;height:28px}
 .gift-skel{aspect-ratio:.8;border-radius:28px}
 .make-own{text-align:center;display:grid;gap:8px;justify-items:center;padding:22px;border-radius:24px;background:linear-gradient(135deg,rgba(233,75,112,.1),rgba(247,184,200,.18))}
+
+.step{animation:step-in .24s var(--ease)}
+#draft-state{margin:0 0 10px;text-align:right;min-height:1.5em}
+.tpl-meta{overflow-wrap:anywhere}
+@media(max-width:820px){
+ body[data-view=studio] .site-header nav.segmented{display:none!important}
+ body[data-view=studio] .step-nav{bottom:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+ body[data-view=studio] .fab-preview{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ body[data-view=studio] .stepper button{min-width:0;min-height:48px}
+ .step-nav .btn{min-width:0;padding-inline:12px}
+}

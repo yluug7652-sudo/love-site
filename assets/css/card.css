@@ -175,3 +175,12 @@
 .tpl-thumb{--lc-r:18px;aspect-ratio:4/5;display:grid;place-items:center;box-shadow:none}
 .tpl-thumb .lc-art{width:68%;border-radius:16px}
 @media (prefers-reduced-motion:reduce){.st-ev{opacity:1;transform:none}.bx{animation:none}}
+
+.lc-decor[data-dc=snow]{z-index:2}
+.lc-decor[data-dc=snow] i{width:calc(var(--s)*.46);height:calc(var(--s)*.46);border-radius:50%;background:#fff;box-shadow:0 0 6px #fff9;animation:flake var(--d) var(--del) linear infinite}
+@keyframes flake{0%{opacity:0;transform:translate(0,-140px)}18%,74%{opacity:.85}100%{opacity:0;transform:translate(var(--dx),230px)}}
+.lc .lc-art.snow-globe{width:72%;overflow:hidden;border-radius:50%;background:radial-gradient(ellipse at 28% 18%,#fff6,transparent 21%),linear-gradient(#ecfaff08 78%,#e7f4ff 95%);border:2px solid #fffa;box-shadow:inset 0 0 26px #9ed6ff88,0 12px 0 -5px #b58a53,0 24px 0 -10px #916039,0 20px 28px #00194255;margin-bottom:28px}
+.globe-shake{position:absolute;inset:0;border:none;background:none;cursor:pointer;border-radius:50%}
+.lc-letter .lt-paper .lc-art{width:min(42%,130px);background:#233653}
+.lc-note,.bk-text,.st-text,.lc-to,.lt-to,.bk-title,.st-title{overflow-wrap:anywhere}
+.bk-pages{touch-action:pan-y}
