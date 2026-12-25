@@ -1,3 +1,4 @@
+import { RSVP } from '../lib/atomic.js';
 // Ответы гостей на приглашение (RSVP).
 import { redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, sha, toObj, wrap, isId, cardKey, keyOk, cleanText, decodeData, rand62 } from '../lib/server.js';
 
@@ -17,7 +18,7 @@ export default wrap(async (req, res) => {
     const b = await readJson(req, res, 3000);
     if (b === undefined) return;
     const id = b.id;
-    const name = cleanText(b.name, 40);
+    const name = typeof b.name === 'string' ? cleanText(b.name, 40) : '';
     const a = b.a;
     if (!isId(id) || !name || !ANSWERS.includes(a)) return fail(res, 400, 'bad_request', 'Заполните имя и выберите ответ');
     const [data, hid] = await Promise.all([r.get('c:' + id), r.get('hid:' + id)]);
@@ -39,9 +40,9 @@ export default wrap(async (req, res) => {
       if (o && o.th && (!token || o.th !== sha(token))) return fail(res, 409, 'name_taken', 'С этим именем уже ответили с другого устройства. Добавьте фамилию или напишите организатору.');
     } else if ((await r.hlen('rv:' + id)) >= MAX_GUESTS_PER_INVITE) return fail(res, 409, 'full', 'Список гостей переполнен');
     const t = token || rand62(22);
-    await r.hset('rv:' + id, {
-      [field]: JSON.stringify({ n: name, a, g: a === 'no' ? 0 : g, q: cleanText(b.q, 200), c: cleanText(b.c, 200), ts: Date.now(), th: sha(t) }),
-    });
+    const value = JSON.stringify({ n: name, a, g: a === 'no' ? 0 : g, q: cleanText(b.q, 200), c: cleanText(b.c, 200), ts: Date.now(), th: sha(t) });
+    const stored = await r.eval(RSVP, ['c:'+id, 'hid:'+id, 'rv:'+id], [field, old || '', value, MAX_GUESTS_PER_INVITE]);
+    if (stored !== 1) return fail(res,409,'conflict','Ответ не записан. Обновите страницу и проверьте имя.');
     return send(res, 200, { ok: true, t });
   }
 

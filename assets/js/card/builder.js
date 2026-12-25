@@ -1,8 +1,9 @@
 // Конструктор открыток: 6 этапов (выбор → слова → медиа → оформление → предпросмотр → ссылка).
 import { $, el, icon, qsa, ls, debounce, plural, rand62 } from '../core/dom.js';
-import { call, upload, mediaUrl } from '../core/api.js';
+import { track, creationError } from '../analytics.js';
+import { call, upload, mediaUrl, MID_RE, ID_RE, KEY_RE } from '../core/api.js';
 import { seal } from '../core/crypto.js';
-import { toast, rain, copyText, shareLinks, openModal, loadCardFonts } from '../core/ui.js';
+import { toast, rain, copyText, shareLinks, openModal } from '../core/ui.js';
 import { qrCanvas } from '../core/qr.js';
 import { addMine, getMine, removeMine } from '../core/store.js';
 import { TYPES, FONTS, FF, BGS, MUS, EMO, PH, TCOL, FRAMES, LAYOUTS, DECOR, BOXES, SEALS, FORMATS, CATS, TEMPLATES, tplById, DARK_BGS } from './data.js';
@@ -16,7 +17,7 @@ const STEPS = ['Выбор', 'Слова', 'Медиа', 'Оформление',
 const DRAFT = 'card-draft';
 let M = blank(), step = 1, lock = '', created = null, pollT = 0, inited = false;
 const MEDIA = new Map(); // ключ → {url, id, state:'up'|'ok'|'err', p, blob, type, up}
-let mediaSeq = 0, tplCat = 'all';
+let decoding = 0, mediaSeq = 0, tplCat = 'all';
 
 // ---------- медиа ----------
 const src = (k) => { const m = MEDIA.get(k); if (m) return m.url; return /^[A-Za-z0-9]{12,22}$/.test(k) ? mediaUrl(k) : ''; };
@@ -26,9 +27,10 @@ function shrink(file) {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
       URL.revokeObjectURL(url);
+      if (!im.naturalWidth || im.naturalWidth * im.naturalHeight > 100000000) return no(new Error('size'));
       const k = Math.min(1, 1080 / Math.max(im.width, im.height)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      const g = c.getContext('2d'); if (!g) return no(new Error('memory')); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
       const go = (q) => c.toBlob((b) => { if (!b) return no(new Error('encode')); if (b.size > 540 * 1024 && q > 0.4) return go(q - 0.12); if (b.size > 590 * 1024) return no(new Error('big')); ok(b); }, 'image/jpeg', q);
       go(0.85);
     };
@@ -40,8 +42,10 @@ function shrink(file) {
 async function addPhoto(file, onChange) {
   if (!file.type.startsWith('image/')) { toast('«' + file.name + '» — не картинка', 'err'); return null; }
   if (file.size > MAX_IN) { toast('Фото больше 25 МБ — выбери поменьше', 'err'); return null; }
-  let blob;
+  let blob; const owner = M; decoding++;
   try { blob = await shrink(file); } catch { toast(/heic|heif/i.test(file.type + file.name) ? 'Этот браузер не умеет открывать HEIC. Сохрани фото как JPEG.' : 'Не получилось открыть это фото — возможно, файл повреждён', 'err'); return null; }
+  finally { decoding--; }
+  if (owner !== M) return null;
   const key = 'L' + ++mediaSeq;
   const m = { url: URL.createObjectURL(blob), id: '', state: 'up', p: 0, blob, type: 'image/jpeg' };
   MEDIA.set(key, m);
@@ -52,21 +56,56 @@ function startUpload(key, onChange) {
   const m = MEDIA.get(key); if (!m) return;
   m.state = 'up'; m.p = 0; onChange && onChange();
   m.up = upload(m.blob, m.type, (p) => { m.p = p; onChange && onChange(true); }).then((r) => {
+    if (!MEDIA.has(key)) return;
     if (r.ok) { m.id = r.id; m.state = 'ok'; } else { m.state = 'err'; m.err = r.error; toast(r.error, 'err'); }
-    onChange && onChange();
+    onChange && onChange(); saveDraft();
   });
 }
 const pendingUploads = () => [...MEDIA.values()].filter((m) => m.state === 'up').map((m) => m.up);
 
 // ---------- черновик ----------
-const saveDraft = debounce(() => {
-  const d = { ...M, photos: [], voice: '', p: M.p && Array.isArray(M.p) ? M.p.map((e) => (M.f === 'story' ? [e[0], e[1], e[2], ''] : [e[0], e[1], '', e[3]])) : M.p, step };
-  ls.set(DRAFT, d);
-}, 400);
+let dirty = false, restoreSecret = false, pendingRequest = null;
+const fileId = k => MEDIA.get(k)?.id || (MID_RE.test(k) ? k : '');
+function snapshot() {
+  const d = JSON.parse(JSON.stringify(M));
+  d.photos = M.photos.map(fileId).filter(Boolean);
+  d.voice = fileId(M.voice);
+  const i = M.f === 'story' ? 3 : 2;
+  if (Array.isArray(d.p)) d.p.forEach(row => { row[i] = fileId(row[i]); });
+  return d;
+}
+function flushDraft() {
+  if (!dirty || created?.id) return;
+  const d = snapshot();
+  d.step = step;
+  d.secret = !!lock.trim() || restoreSecret;
+  if (d.secret) d.note = '';
+  const saved = ls.set(DRAFT, d);
+  dirty = !saved;
+  $('draft-state').textContent = !saved ? 'Не удалось сохранить черновик. Не закрывай вкладку.' :
+    d.secret ? 'Черновик без секретного текста и фразы' : pendingUploads().length ? 'Файлы загружаются…' : 'Черновик на этом устройстве';
+}
+const laterSave = debounce(flushDraft, 350);
+function saveDraft() { dirty = true; laterSave(); }
+function clearMedia() {
+  MEDIA.forEach(m => { if (m.blob) URL.revokeObjectURL(m.url); });
+  MEDIA.clear();
+  if (vAudio) vAudio.pause();
+  restoreSecret = false; pendingRequest = null;
+  $('f-ext').value = ''; $('ext-hint').textContent = '';
+}
 function loadDraft() {
-  const d = ls.get(DRAFT, null);
-  if (!d || typeof d !== 'object') return false;
-  M = { ...blank(), ...d, photos: [], voice: '', d: { ...blank().d, ...(d.d || {}) }, stk: Array.isArray(d.stk) ? d.stk : [] };
+  const d = ls.get(DRAFT);
+  if (!d || !FORMATS.some(f => f.k === d.f) || typeof d.to !== 'string' || typeof d.note !== 'string' || !TYPES[d.type]) return false;
+  clearMedia();
+  M = { ...blank(), ...d, d: { ...blank().d, ...d.d }, stk: Array.isArray(d.stk) ? d.stk.filter(Array.isArray) : [] };
+  M.photos = (Array.isArray(d.photos) ? d.photos : []).filter(k => MID_RE.test(k)).slice(0,3);
+  M.voice = MID_RE.test(d.voice) ? d.voice : '';
+  if (['story','book'].includes(M.f)) M.p = Array.isArray(d.p) ? d.p.filter(Array.isArray) : [];
+  if (M.voice) MEDIA.set(M.voice, { url: mediaUrl(M.voice), id:M.voice, state:'ok' });
+  if (M.ext) $('f-ext').value = ({sp:'https://open.spotify.com/',yt:'https://youtu.be/',sc:'https://soundcloud.com/'})[M.ext[0]] + M.ext[1];
+  restoreSecret = !!d.secret;
+  if (restoreSecret) { M.step = 2; $('more-opts').open = true; toast('Введи секретную записку и кодовую фразу заново.'); }
   return true;
 }
 
@@ -119,13 +158,14 @@ export function fillTplGrid(grid, cat, inStudio) {
       el('div', { class: 'tpl-meta' }, el('b', { text: t.n }), el('small', { text: catName })));
     b.onclick = () => {
       if (inStudio) { applyTemplate(t); syncAll(); changed(); press(grid, ''); b.setAttribute('aria-pressed', 'true'); toast('Шаблон «' + t.n + '» применён'); }
-      else openStudio({ tpl: t.id });
+      else location.hash = 'create-' + t.id;
     };
     grid.appendChild(b);
   });
 }
 function setFormat(f) {
-  M.f = f;
+  if (M.f !== f) { M.p = null; M.t = ''; }
+  M.f = f; track('format',f);
   if (f === 'story' && !(Array.isArray(M.p) && M.p.length)) M.p = STORY_SAMPLE.map((e) => e.slice());
   else if (f === 'book' && !(Array.isArray(M.p) && M.p.length)) M.p = BOOK_SAMPLE.map((e) => e.slice());
   else if (f === 'box' && !(M.p && M.p.s)) M.p = { s: 'classic' };
@@ -135,12 +175,17 @@ function setFormat(f) {
   if ((f === 'box' || f === 'letter') && (Array.isArray(M.p) || !M.p)) M.p = { s: f === 'box' ? 'classic' : 'wax' };
 }
 function applyTemplate(t) {
+  track('template',t.id);
   const prevTpl = tplById(M.t);
+  if (prevTpl?.future && !t.future) M.when = 0;
   const idx = TYPES.findIndex((x) => x.k === t.k);
   M.type = idx < 0 ? 0 : idx; M.bg = t.bg; M.font = t.font; M.d = { tc: t.tc, fr: t.fr, lay: t.lay, dc: t.dc }; M.t = t.id;
   if (!M.note.trim() || (prevTpl && M.note === prevTpl.text) || TYPES.some((x) => x.t === M.note) || PH.some((p) => p[1] === M.note)) M.note = t.text || '';
   if (t.ask && !M.ask) M.ask = t.ask;
-  if (M.f !== t.f) { if (!(M.f === 'story' || M.f === 'book') || t.f !== 'card') setFormat(t.f); }
+  if (M.f !== t.f) setFormat(t.f);
+  M.t = t.id;
+  if (t.payload) M.p = t.payload();
+  if (t.future) M.when = new Date(new Date().getFullYear()+1, 0, 1, 0, 0).getTime();
 }
 
 // ---------- этап 2: слова ----------
@@ -153,7 +198,7 @@ function buildStep2() {
   ask.oninput = () => { M.ask = ask.value; changed(); };
   since.oninput = since.onchange = () => { M.since = since.value ? new Date(since.value + 'T00:00:00').getTime() : 0; changed(); };
   when.oninput = when.onchange = () => { M.when = when.value ? new Date(when.value).getTime() : 0; changed(); };
-  lk.oninput = () => { lock = lk.value; };
+  lk.oninput = () => { lock = lk.value; dirty = true; flushDraft(); };
   PH.forEach(([n, t]) => {
     const b = el('button', { type: 'button', class: 'chip', text: n });
     b.onclick = () => { note.value = t; note.oninput(); };
@@ -260,25 +305,35 @@ function buildStep3() {
   };
   $('v-rec').onclick = async () => {
     if (rec && rec.state === 'recording') { rec.stop(); return; }
+    if (rec?.state === 'paused') { rec.stop(); return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) { $('v-hint').textContent = 'Этот браузер не умеет записывать звук'; return; }
-    let st;
+    let st; const recordingFor = M; $('v-rec').disabled = true;
     try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { $('v-hint').textContent = 'Нет доступа к микрофону. Разреши его в настройках браузера.'; $('v-hint').className = 'hint err'; return; }
-    const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t));
+    finally { $('v-rec').disabled = false; }
+    if (M !== recordingFor || step !== 3 || document.body.dataset.view !== 'studio') { st.getTracks().forEach(t=>t.stop()); return; }
+    try {
+    const mt = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported?.(t));
     rec = new MediaRecorder(st, mt ? { mimeType: mt, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
     const ch = [];
     rec.ondataavailable = (e) => ch.push(e.data);
     rec.onstop = () => {
       clearInterval(vTimer); st.getTracks().forEach((t) => t.stop()); $('voice').classList.remove('recording');
-      const type = (rec.mimeType || 'audio/webm').split(';')[0];
+      if (M !== recordingFor) return;
+      const type = (ch[0]?.type || rec.mimeType || mt || 'audio/webm').split(';')[0];
       vBlob = new Blob(ch, { type });
-      if (vBlob.size > 450 * 1024) { $('v-hint').textContent = 'Запись получилась слишком большой. Попробуй короче.'; return; }
+      if (!vBlob.size || vBlob.size > 450 * 1024) { $('v-hint').textContent = 'Запись получилась слишком большой. Попробуй короче.'; return; }
       const key = 'V' + ++mediaSeq;
       MEDIA.set(key, { url: URL.createObjectURL(vBlob), id: '', state: 'up', p: 0, blob: vBlob, type });
-      M.voice = key; startUpload(key, setVoiceUi); setVoiceUi();
+      M.voice = key; startUpload(key, setVoiceUi); setVoiceUi(); changed();
     };
+    rec.onerror = () => { st.getTracks().forEach(t => t.stop()); clearInterval(vTimer); $('voice').classList.remove('recording'); $('v-hint').textContent = 'Запись прервалась. Попробуй ещё раз.'; };
     rec.start(); $('voice').classList.add('recording');
     let n = 15; $('v-rec-t').textContent = 'Стоп (15)'; $('v-hint').textContent = 'Идёт запись…'; $('v-hint').className = 'hint';
     vTimer = setInterval(() => { n--; $('v-rec-t').textContent = 'Стоп (' + n + ')'; if (n <= 0 && rec.state === 'recording') rec.stop(); }, 1000);
+    } catch {
+      st.getTracks().forEach(t => t.stop());
+      $('v-hint').textContent = 'Запись недоступна в этом браузере. Проверь разрешения микрофона.';
+    }
   };
   $('v-play').onclick = () => { const m = MEDIA.get(M.voice); if (!m) return; if (vAudio) vAudio.pause(); vAudio = new Audio(m.url); vAudio.play().catch(() => {}); };
   $('v-del').onclick = () => { M.voice = ''; if (vAudio) vAudio.pause(); setVoiceUi(); changed(); };
@@ -347,7 +402,9 @@ function buildStepper() {
 }
 function goStep(n) {
   n = Math.max(1, Math.min(6, n));
-  if (n === 6 && step !== 6 && created) resetCreated();
+  if (decoding) { toast('Подожди, пока фото обработается.'); return; }
+  if (rec?.state === 'recording' && n !== 3) { rec.stop(); toast('Сохраняю запись. Перейди дальше, когда она загрузится.'); return; }
+  if (n !== 6 && created) resetCreated();
   step = n; document.body.dataset.step = String(n);
   qsa('.step').forEach((s) => { s.hidden = s.dataset.step !== String(n); });
   qsa('#stepper button').forEach((b) => { const k = +b.dataset.s; b.toggleAttribute('aria-current', k === n); if (k === n) b.setAttribute('aria-current', 'step'); b.classList.toggle('done', k < n); });
@@ -392,44 +449,59 @@ function resetCreated() { created = null; clearInterval(pollT); $('s6-ready').hi
 async function createLink() {
   const btn = $('create-btn');
   if (btn.classList.contains('is-loading')) return;
+  if (restoreSecret && (!lock.trim() || !M.note.trim())) {
+    goStep(2); $('more-opts').open = true; toast('Введи заново секретный текст и фразу или начни новую открытку.', 'err'); return;
+  }
+  if (M.when && (M.when <= Date.now() || M.when >= 4e12)) {
+    goStep(2); $('more-opts').open = true; $('f-when').focus(); toast('Выбери будущую дату до 2096 года или очисти поле.', 'err'); return;
+  }
+  $('studio').setAttribute('aria-busy','true');
+  $('stepper').inert = $('step-nav').inert = $('reset-draft').disabled = true;
   btn.classList.add('is-loading'); $('create-hint').textContent = 'Сохраняю…'; $('create-hint').className = 'hint';
   try {
     await Promise.all(pendingUploads());
     const usedKeys = [...M.photos, M.voice, ...(Array.isArray(M.p) ? M.p.map((e) => e[M.f === 'story' ? 3 : 2]) : [])].filter(Boolean);
     const bad = usedKeys.filter((k) => MEDIA.get(k) && MEDIA.get(k).state !== 'ok');
-    if (bad.length) { $('create-hint').textContent = 'Не все файлы загрузились. Повтори загрузку или удали их на шаге «Медиа».'; $('create-hint').className = 'hint err'; return; }
-    const idOf = (k) => { const m = MEDIA.get(k); return m ? m.id : k; };
-    const M2 = JSON.parse(JSON.stringify(M));
-    M2.photos = M.photos.map(idOf); M2.voice = M.voice ? idOf(M.voice) : '';
-    if (Array.isArray(M2.p)) { const pi = M.f === 'story' ? 3 : 2; M2.p.forEach((e) => { if (e[pi]) e[pi] = idOf(e[pi]); }); }
-    let note = M.note.slice(0, 500), lk = 0;
-    if (lock.trim()) { note = await seal(note, lock); lk = 2; }
-    const data = encodeCard(M2, note, lk);
-    const r = await call('/api/cards', { method: 'POST', body: { data, rid: rand62(22) } });
+    if (bad.length) { track('error','media'); $('create-hint').textContent = 'Не все файлы загрузились. Повтори загрузку или удали их на шаге «Медиа».'; $('create-hint').className = 'hint err'; return; }
+    const M2 = snapshot();
+    const signature = JSON.stringify([M2,lock]);
+    if (pendingRequest?.signature !== signature) {
+      const locked = !!lock.trim();
+      const note = locked ? await seal(M2.note, lock) : M2.note;
+      pendingRequest = { signature, body: { data: encodeCard(M2, note, locked ? 2 : 0), rid: rand62(43) } };
+    }
+    const r = await call('/api/cards', { method: 'POST', body: pendingRequest.body, retry: 1 });
+    if (!r.ok) creationError(r.status);
     let link = '', id = '', key = '';
-    if (r.ok && r.data && r.data.id) { id = r.data.id; key = r.data.key; link = location.origin + '/#c-' + id; }
+    if (r.ok && ID_RE.test(r.data?.id) && KEY_RE.test(r.data?.key)) { id = r.data.id; key = r.data.key; link = location.origin + '/#c-' + id; }
     else if (r.status === 409 && r.data && r.data.error === 'media_missing') {
       const ids = r.data.ids || [];
-      for (const [k, m] of MEDIA) if (ids.includes(m.id)) { m.state = 'err'; m.err = 'Файл устарел'; }
+      for (const [k, m] of MEDIA) if (ids.includes(m.id) && m.blob) { m.state = 'err'; m.err = 'Файл устарел'; }
       syncAll(); $('create-hint').textContent = 'Некоторые файлы устарели — загрузите их заново на шаге «Медиа».'; $('create-hint').className = 'hint err'; return;
     } else if (r.status === 0 || r.status >= 500) {
-      // Резервная ссылка: вся открытка в адресе (без фото, голоса и медиа форматов).
-      const M3 = JSON.parse(JSON.stringify(M2)); M3.photos = []; M3.voice = '';
-      if (Array.isArray(M3.p)) { const pi = M.f === 'story' ? 3 : 2; M3.p.forEach((e) => { e[pi] = ''; }); }
-      link = location.origin + '/#g-' + encodeCard(M3, note, lk);
-    } else { $('create-hint').textContent = r.error; $('create-hint').className = 'hint err'; return; }
+      if (M.when || usedKeys.length) {
+        $('create-hint').textContent = r.error + ' Чтобы сохранить файлы и дату открытия, повтори создание короткой ссылки.';
+        $('create-hint').className = 'hint err'; return;
+      }
+      link = location.origin + '/#g-' + pendingRequest.body.data;
+    } else { $('create-hint').textContent = r.error || 'Не удалось подтвердить ссылку. Повтори сохранение.'; $('create-hint').className = 'hint err'; return; }
     created = { id, key, link };
     if (id) {
+      track('complete',M.f);
       ls.set('mine-' + id, '1');
       const f = FORMATS.find((x) => x.k === M.f), tp = tplById(M.t);
-      addMine({ id, key, name: M.to.trim() || 'Без имени', kind: f.n + (tp ? ' · ' + tp.n : ''), ts: Date.now(), fmt: M.f, k: TYPES[M.type].k, bg: M.bg });
+      created.saved = addMine({ id, key, name: M.to.trim() || 'Без имени', kind: f.n + (tp ? ' · ' + tp.n : ''), ts: Date.now(), fmt: M.f, k: TYPES[M.type].k, bg: M.bg });
     }
     showDone();
-    ls.del(DRAFT);
+    if (id) { dirty = false; pendingRequest = null; ls.del(DRAFT); $('draft-state').textContent = ''; } else { dirty = true; flushDraft(); }
   } catch (e) {
-    console.error(e);
+    track('error','client');
     $('create-hint').textContent = 'Не получилось создать открытку. Попробуй ещё раз.'; $('create-hint').className = 'hint err';
-  } finally { btn.classList.remove('is-loading'); }
+  } finally {
+    $('studio').removeAttribute('aria-busy');
+    $('stepper').inert = $('step-nav').inert = $('reset-draft').disabled = false;
+    btn.classList.remove('is-loading');
+  }
 }
 function showDone() {
   const { id, key, link } = created;
@@ -437,6 +509,7 @@ function showDone() {
   $('link-out').value = link;
   $('fallback-note').hidden = !!id;
   $('done-sub').textContent = id ? 'Отправь ссылку — и жди реакцию. Ссылка сохранена в «Моих открытках».' : 'Ссылка создана, но без сервера.';
+  if (id && !created.saved) $('done-sub').textContent = 'Подарок создан. Браузер не сохранил ключ. Статистика и удаление доступны только до закрытия этой вкладки.';
   $('share-grid').replaceChildren(...shareLinks(link, M.to.trim() ? M.to.trim() + ', это для тебя ♥' : 'Это для тебя ♥'));
   $('link-share').hidden = !navigator.share;
   const qb = $('qr-box'); qb.replaceChildren();
@@ -448,12 +521,12 @@ function showDone() {
   $('del-btn').hidden = !key;
   $('stats').hidden = !id;
   clearInterval(pollT);
-  if (id) { const poll = () => pollStats(id, key); poll(); pollT = setInterval(() => { if (document.body.dataset.view === 'studio' && step === 6) poll(); }, 20000); }
+  if (id) { const poll = () => pollStats(id, key); poll(); pollT = setInterval(() => { if (!document.hidden && document.body.dataset.view === 'studio' && step === 6) poll(); }, 20000); }
   rain(30);
 }
 export async function pollStats(id, key, tEl = $('stats-t'), rEl = $('stats-replies')) {
   const r = await call('/api/react?id=' + encodeURIComponent(id), { key });
-  if (!r.ok) { if (r.status === 404) tEl.textContent = 'Открытка удалена'; return null; }
+  if (!r.ok) { tEl.textContent = r.status === 404 ? 'Открытка удалена' : r.error; return null; }
   const j = r.data;
   tEl.textContent = statLine(j);
   if (rEl) renderReplies(rEl, j.m);
@@ -482,30 +555,33 @@ export async function deleteCard(e) {
 // ---------- запуск ----------
 function initStudio() {
   if (inited) return; inited = true;
-  loadCardFonts();
+  
   buildStepper(); buildStep1(); buildStep2(); buildStep3(); buildStep4();
   $('create-btn').onclick = createLink;
   $('link-copy').onclick = () => copyText(created.link, $('link-copy'));
   $('link-out').onfocus = () => $('link-out').select();
   $('link-share').onclick = () => navigator.share({ title: 'Это для тебя ♥', url: created.link }).catch(() => {});
-  $('again-btn').onclick = () => { MEDIA.clear(); M = blank(); lock = ''; $('f-lock').value = ''; resetCreated(); syncAll(); changed(); goStep(1); };
+  $('again-btn').onclick = () => { clearMedia(); M = blank(); lock = ''; $('f-lock').value = ''; resetCreated(); syncAll(); changed(); goStep(1); };
   $('del-btn').onclick = async () => { const e = getMine().find((x) => x.id === created.id) || { id: created.id, key: created.key, name: M.to }; if (await deleteCard(e)) { $('del-btn').hidden = true; $('stats-t').textContent = 'Открытка удалена'; clearInterval(pollT); } };
-  $('reset-draft').onclick = () => { if (!confirm('Начать открытку заново? Текущий черновик будет очищен.')) return; ls.del(DRAFT); MEDIA.clear(); M = blank(); lock = ''; $('f-lock').value = ''; resetCreated(); syncAll(); changed(); goStep(1); };
+  $('reset-draft').onclick = () => { if (!confirm('Начать открытку заново? Текущий черновик будет очищен.')) return; ls.del(DRAFT); clearMedia(); M = blank(); lock = ''; $('f-lock').value = ''; resetCreated(); syncAll(); changed(); goStep(1); };
   qsa('#pv-device button').forEach((b) => { b.onclick = () => { press($('pv-device'), b.dataset.d); qsa('#pv-device button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); $('pv-frame').dataset.d = b.dataset.d; }; b.dataset.v = b.dataset.d; });
   $('pv-replay').onclick = playPreview;
   $('fab-preview').onclick = () => { openModal($('live-sheet')); $('live-sheet-in').replaceChildren(renderGift(M, { mode: 'live', src, onStickerMove: () => saveDraft() })); };
-  addEventListener('beforeunload', (e) => { if (pendingUploads().length) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('pagehide', flushDraft);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushDraft(); });
+  addEventListener('beforeunload', (e) => { if (decoding || pendingUploads().length || rec?.state === 'recording') { e.preventDefault(); e.returnValue = ''; } });
 }
 // Открыть конструктор. opts: {fmt, tpl} — свежий подарок по формату/шаблону; без них — продолжить черновик.
 export function openStudio(opts = {}) {
-  initStudio();
+  initStudio(); track('start','gift');
+  if ($('studio').hasAttribute('aria-busy')) return;
   if (opts.tpl || opts.fmt) {
-    if (!created) { M = blank(); lock = ''; $('f-lock').value = ''; } else { resetCreated(); M = blank(); }
+    clearMedia(); resetCreated(); M = blank(); lock = ''; $('f-lock').value = '';
     const t = tplById(opts.tpl);
     if (opts.fmt) setFormat(opts.fmt);
     if (t) applyTemplate(t);
     syncAll(); changed(); goStep(t ? 2 : 1);
-  } else if (!created && step === 1 && loadDraft()) { syncAll(); changed(); goStep(Math.min(5, Math.max(1, +M.step || 1))); }
+  } else if (!created && step === 1 && !dirty && loadDraft()) { syncAll(); changed(); goStep(Math.min(5, Math.max(1, +M.step || 1))); }
   else { syncAll(); changed(); goStep(step); }
   if (location.hash !== '#create') history.replaceState(null, '', '#create');
 }

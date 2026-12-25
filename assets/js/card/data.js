@@ -1,3 +1,5 @@
+import { winter, memories } from '../collection.js';
+import { winterEnabled } from '../settings.js';
 // Справочники открыток. ВАЖНО: в старых ссылках тип, шрифт, фон, мелодия и стикер хранятся по индексу/ключу —
 // порядок существующих элементов менять нельзя, новые только дописываются в конец.
 export const TYPES = [
@@ -30,7 +32,7 @@ export const PH = [['Просто скучаю', 'Просто скучаю по
 export const TCOL = [['auto', 'Авто', ''], ['wine', 'Бордо', '#8D1838'], ['crimson', 'Малиновый', '#D92D55'], ['ink', 'Тёмный', '#3B0A1A'], ['milk', 'Молочный', '#FFF8F2'], ['gold', 'Золото', '#B8862F'], ['rose', 'Розовый', '#E94B70']];
 export const FRAMES = [['none', 'Без рамки'], ['soft', 'Мягкая'], ['double', 'Двойная'], ['polaroid', 'Полароид'], ['lace', 'Кружево'], ['gold', 'Золотая']];
 export const LAYOUTS = [['center', 'По центру'], ['left', 'Слева'], ['hero', 'Крупная картинка'], ['minimal', 'Акцент на тексте']];
-export const DECOR = [['none', 'Без декора'], ['hearts', 'Сердечки'], ['sparkles', 'Искры'], ['petals', 'Лепестки']];
+export const DECOR = [['none', 'Без декора'], ['hearts', 'Сердечки'], ['sparkles', 'Искры'], ['petals', 'Лепестки'], ['snow', 'Снег']];
 export const BOXES = [['classic', 'Красная с золотом', '#D92D55', '#F2C46B'], ['blush', 'Пудровая с белым', '#F7B8C8', '#FFFFFF'], ['wine', 'Бордо с золотом', '#8D1838', '#E9C27A'], ['milk', 'Молочная с красным', '#FFF3EA', '#D92D55']];
 export const SEALS = [['wax', 'Красный сургуч', '#B3122F'], ['gold', 'Золото', '#C9973F'], ['rose', 'Розовый', '#E94B70'], ['wine', 'Бордо', '#6E0F2A']];
 
@@ -77,5 +79,14 @@ export const TEMPLATES = [
   T('su-kiss', 'surprise', 'Поцелуй в коробке', 'kiss', 'blush', 'lobster', { f: 'box', text: 'Открыл(а)? Лови поцелуй!' }),
   T('su-space', 'surprise', 'Космический сюрприз', 'stars', 'space', 'mono', { tc: 'milk', dc: 'sparkles', text: 'Ты — моя вселенная.' }),
 ];
+export const seasonal = winter.map(([,id,name,text,f,k,bg,font]) =>
+  T(id,'winter',name,k,bg,font,{
+    text, f, dc: id==='ny-star' ? 'sparkles' : 'snow', fr:'gold', future:id==='ny-future',
+    payload: f==='story' ? memories : f==='letter' ? () => ({s:'gold'}) : f==='box' ? () => ({s:'wine'}) : null,
+  }));
+if (winterEnabled) {
+  CATS.splice(1,0,['winter','Новый год']);
+  TEMPLATES.push(...seasonal);
+}
 export const tplById = (id) => TEMPLATES.find((t) => t.id === id) || null;
 export const has = (list, v) => list.some((x) => x[0] === v);

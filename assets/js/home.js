@@ -1,20 +1,20 @@
 // Точка входа главной страницы: маршруты (главная / конструктор / получатель), секции главной.
 import { $, el, icon, qsa, ls } from './core/dom.js';
-import { initCommon, openModal, toast, floatHearts, loadCardFonts } from './core/ui.js';
+import { initReveal, initCommon, openModal, toast, floatHearts } from './core/ui.js';
 import { call } from './core/api.js';
 import { FORMATS, CATS, TEMPLATES, tplById } from './card/data.js';
 import { renderGift } from './card/render.js';
 import { blank } from './card/model.js';
 import { openStudio, fillTplGrid } from './card/builder.js';
-import { openGift, stopAll } from './card/viewer.js';
+import { openGift, leaveGift } from './card/viewer.js';
 import { initMine, renderMine } from './card/mine.js';
-import './card/magic.js';
+
 
 // ===== НАСТРОЙКИ: ссылка для донатов и e-mail для «Для бизнеса» (пусто — кнопки скрыты) =====
 const CFG = { support: '', email: '' };
 
 initCommon();
-const robots = el('meta', { name: 'robots', content: 'index,follow' });
+const robots = document.querySelector('meta[name=robots]') || el('meta', { name: 'robots', content: 'index,follow' });
 document.head.appendChild(robots);
 
 function setView(v) {
@@ -24,7 +24,7 @@ function setView(v) {
   // персональные открытки не индексируются
   robots.content = v === 'gift' ? 'noindex,nofollow' : 'index,follow';
   qsa('.site-header nav a').forEach((a) => { if (a.dataset.go === 'studio') a.setAttribute('aria-current', 'page'); });
-  if (v !== 'gift') { stopAll(); document.title = 'LOVE CARDS — открытки, письма и цифровые подарки'; }
+  if (v !== 'gift') { leaveGift(); document.title = 'LOVE CARDS — открытки, письма и цифровые подарки'; }
 }
 
 async function route() {
@@ -38,10 +38,15 @@ async function route() {
     scrollTo(0, 0);
     return;
   }
+  const firstHome = !$('formats').childElementCount;
+  if (firstHome) {
+    buildHome(); initReveal($('formats')); initMine();
+    import('./card/magic.js');
+  }
   setView('home');
   if (h === 'about') openModal($('about-dlg'));
   if (h && h !== 'about') { const t = document.getElementById(h); if (t) setTimeout(() => t.scrollIntoView({ behavior: 'smooth' }), 30); }
-  if (h === 'my') renderMine();
+  if (!firstHome && h === 'my') renderMine();
 }
 
 // ----- секции главной -----
@@ -60,7 +65,7 @@ function buildHome() {
   fillTplGrid($('tpl-grid'), 'all', false);
   // демо-открытка в hero
   const demo = { ...blank(), type: 0, to: 'Для тебя', note: 'Это сердечко бьётся только для тебя ♥', bg: 'powder', font: 'elegant', d: { tc: 'auto', fr: 'soft', lay: 'center', dc: 'hearts' }, stk: [[6, 12, 14], [7, 74, 70]] };
-  loadCardFonts();
+  
   $('hero-demo').appendChild(renderGift(demo, { mode: 'live' }));
   floatHearts(document.querySelector('.hero'), 12);
 }
@@ -98,7 +103,7 @@ let kb = '';
 addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; kb = (kb + e.key.toLowerCase()).slice(-6); if (/love$|люблю$/.test(kb)) { import('./core/ui.js').then((m) => m.rain()); } });
 console.log('%c♥ Если ты это читаешь: я люблю тебя.', 'color:#D92D55;font-size:16px');
 
-buildHome(); buildFooter(); initMine();
+buildFooter();
 addEventListener('hashchange', route);
-addEventListener('popstate', route);
+
 route();

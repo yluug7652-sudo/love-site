@@ -24,6 +24,7 @@ export async function call(path, { method = 'GET', body, key, headers = {}, raw,
     if (res.status === 503 && attempt < retry) { await new Promise((r) => setTimeout(r, 1200 * (attempt + 1))); continue; }
     let data = null;
     try { data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : await res.text(); } catch { /* пусто */ }
+    if (res.ok && (!data || typeof data !== 'object' || Array.isArray(data))) return { ok: false, status: 502, error: 'Ответ сервера неполный. Попробуйте ещё раз.' };
     if (res.ok) return { ok: true, status: res.status, data };
     const msg = (data && typeof data === 'object' && data.message) || MSG[res.status] || 'Что-то пошло не так (' + res.status + ').';
     return { ok: false, status: res.status, data, error: msg };

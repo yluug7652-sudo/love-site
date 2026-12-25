@@ -90,11 +90,4 @@ export function shareLinks(url, text) {
     ['SMS', 'sms:?&body=' + t + '%20' + u, 'sms'],
   ].map(([n, h, k]) => el('a', { class: 'share-btn share-' + k, href: h, target: h.startsWith('sms') ? null : '_blank', rel: 'noopener' }, n));
 }
-// Шрифты для открыток подгружаются только когда нужны (экономим трафик на главной).
-let cardFonts = false;
-export function loadCardFonts() {
-  if (cardFonts) return; cardFonts = true;
-  const l = el('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,500&family=JetBrains+Mono:wght@400;700&family=Caveat:wght@500;700&family=Marck+Script&family=Pacifico&family=Lobster&family=Comfortaa:wght@500;700&family=Bad+Script&family=Neucha&family=Unbounded:wght@600;700&display=swap' });
-  document.head.appendChild(l);
-}
 export function initCommon() { injectIcons(); initTheme(); initHeader(); bindModalClose(); initReveal(); }

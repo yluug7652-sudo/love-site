@@ -13,7 +13,7 @@ export function blank() {
 export function okExt(x) {
   if (!Array.isArray(x)) return null;
   const R = { sp: /^(track|album|playlist)\/[A-Za-z0-9]{22}$/, yt: /^[\w-]{11}$/, sc: /^[\w.-]+\/(sets\/)?[\w.-]+$/ };
-  return R[x[0]] && typeof x[1] === 'string' && R[x[0]].test(x[1]) ? [x[0], x[1]] : null;
+  return Object.hasOwn(R, x[0]) && typeof x[1] === 'string' && R[x[0]].test(x[1]) ? [x[0], x[1]] : null;
 }
 export function parseExt(u) {
   u = (u || '').trim(); let m;

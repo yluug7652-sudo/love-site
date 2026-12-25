@@ -27,6 +27,16 @@ export default wrap(async (req, res) => {
 
   if (req.method === 'GET') {
     const view = u.searchParams.get('view') || 'reports';
+    if (view === 'metrics') {
+      const days = Array.from({length:7}, (_,i)=>new Date(Date.now()-86400000*i).toISOString().slice(0,10));
+      const pipe = r.pipeline();
+      days.forEach(d=>pipe.hgetall('metrics:'+d));
+      const totals = {};
+      for (const day of await pipe.exec()) {
+        for (const [name,value] of Object.entries(num(day))) totals[name] = (totals[name] || 0) + value;
+      }
+      return send(res,200,{totals,days});
+    }
     if (view === 'lookup') {
       const id = u.searchParams.get('id') || '';
       if (!isId(id)) return fail(res, 400, 'bad_id', 'Некорректный id');

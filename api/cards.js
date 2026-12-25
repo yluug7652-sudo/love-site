@@ -1,7 +1,10 @@
+import { creationPlan } from '../lib/plans.js';
+import { CREATE } from '../lib/atomic.js';
+import { TYPES, FORMATS } from '../assets/js/card/data.js';
 // Открытки и приглашения: создание (POST), чтение (GET), удаление (DELETE).
 import {
   redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, sha, wrap, wipeCard,
-  isId, newId, newKey, cardKey, keyOk, decodeData, mediaIdsOf, MID_NEW,
+  isId, newId, newKey, cardKey, keyOk, decodeData, mediaIdsOf, MID_NEW, KEY_NEW, opensAt,
 } from '../lib/server.js';
 
 const MAX_DATA = 24000; // символов base36 (≈15 КБ JSON): хватает на мини-книгу из 10 страниц
@@ -10,15 +13,37 @@ const MAX_MEDIA = 14; // голос + фото открытки/таймлайн
 // Базовая проверка структуры: то, что не похоже на открытку или приглашение, не сохраняем.
 function validDoc(d) {
   const a = d.a;
-  if (a.length > 40) return false;
-  if (d.kind === 'card') {
-    if (!Number.isInteger(a[0]) || a[0] < 0 || a[0] > 255) return false;
-    if (typeof a[1] !== 'string' || a[1].length > 40) return false;
-    if (typeof a[2] !== 'string' || a[2].length > 4000) return false;
-  } else {
-    if (a[0] !== 'inv' || typeof a[1] !== 'string' || a[1].length > 120) return false;
+  const text = (v, n) => typeof v === 'string' && v.length <= n && !/[\u0000\u202a-\u202e\u2066-\u2069]/u.test(v);
+  const mid = v => typeof v === 'string' && MID_NEW.test(v);
+  const list = (v, n, check) => Array.isArray(v) && v.length <= n && v.every(check);
+  const time = t => Number.isSafeInteger(t) && t >= 0 && t < 4e12;
+  if (!list(a[10] ?? [], 3, mid)) return false;
+  if (d.kind === 'inv') {
+    const rs = a[18];
+    return a.length <= 21 && a[0] === 'inv' && text(a[1], 80) && !!a[1].trim() &&
+      text(a[2], 60) && text(a[3], 1000) && time(a[8]) && !a[9] &&
+      [4,5,13,14,16].every(i => text(a[i], i === 14 ? 120 : 80)) &&
+      list(a[15], 10, row => Array.isArray(row) && text(row[0], 8) && text(row[1], 100)) &&
+      list(a[17], 5, c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) &&
+      Array.isArray(rs) && [0,1].includes(rs[0]) && time(rs[1]) && [1,2,3,4,6].includes(rs[2]) &&
+      text(rs[3],100) && text(rs[4],80);
   }
-  return true;
+  if (a.length > 16 || !Number.isInteger(a[0]) || !TYPES[a[0]] || !text(a[1],30) ||
+      !text(a[2],a[8] ? 4000 : 500) || ![0,1,2].includes(a[8] ?? 0) ||
+      !time(a[7] ?? 0) || (a[9] && !mid(a[9])) || !text(a[13] ?? '',30) || !text(a[14] ?? '',60) ||
+      !list(a[6] ?? [], 8, row => Array.isArray(row) && row.length === 3 && row.every(Number.isFinite))) return false;
+  const x = a[15] ?? {};
+  if (typeof x !== 'object' || Array.isArray(x) || (x.f && !FORMATS.some(f => f.k === x.f))) return false;
+  const story = x.f === 'story', files = [];
+  if (story || x.f === 'book') {
+    if (!list(x.p, story ? 8 : 10, row => {
+      if (!Array.isArray(row) || !text(row[story ? 1 : 0],60) || !text(row[story ? 2 : 1], story ? 280 : 400)) return false;
+      const photo = row[story ? 3 : 2];
+      if (photo) files.push(photo);
+      return !photo || mid(photo);
+    })) return false;
+  }
+  return JSON.stringify(files) === JSON.stringify(x.m ?? []);
 }
 
 export default wrap(async (req, res) => {
@@ -35,42 +60,24 @@ export default wrap(async (req, res) => {
     if (!doc || !validDoc(doc)) return fail(res, 400, 'bad_data', 'Некорректные данные открытки');
     const r = redis();
 
-    // Повторная отправка той же формы (двойное нажатие, повтор после обрыва связи) не создаёт дубликат.
-    if (typeof body.rid === 'string' && /^[A-Za-z0-9]{16,40}$/.test(body.rid)) {
-      const fresh = await r.set('rq:' + sha(body.rid).slice(0, 32), '1', { nx: true, ex: 600 });
-      if (!fresh) return fail(res, 409, 'duplicate', 'Эта открытка уже создаётся');
-    }
-
-    // Медиа новой открытки: только загруженные в 4.0, существующие и ещё никому не принадлежащие.
     const media = mediaIdsOf(doc.a);
     if (media.length > MAX_MEDIA) return fail(res, 400, 'too_many_media', 'Слишком много файлов');
-    if (media.some((m) => !MID_NEW.test(m))) return fail(res, 400, 'bad_media', 'Некорректная ссылка на файл');
-    if (media.length) {
-      const checks = await Promise.all(media.map((m) => Promise.all([r.exists('m:' + m), r.exists('mo:' + m)])));
-      const missing = media.filter((m, i) => !Number(checks[i][0]) || Number(checks[i][1]));
-      if (missing.length) return send(res, 409, { error: 'media_missing', message: 'Некоторые файлы устарели — загрузите их заново', ids: missing });
+    // v5 uses a client-generated 256-bit secret for safe retries. Only its hash is stored.
+    const replay = typeof body.rid === 'string' && KEY_NEW.test(body.rid);
+    const key = replay ? body.rid : newKey();
+    const rid = replay || (typeof body.rid === 'string' && /^[A-Za-z0-9]{16,40}$/.test(body.rid)) ? body.rid : key;
+    const reqKey = 'rq:' + sha(rid).slice(0, 32);
+    for (let i = 0; i < 4; i++) {
+      const id = newId();
+      const result = await r.eval(CREATE, [reqKey, 'c:'+id, 'ck:'+id, 'cmeta:'+id, 'recent',
+        ...media.flatMap(m => ['m:'+m, 'mo:'+m])], [id, data, sha(key), Date.now(), doc.kind, replay ? '1' : '0', creationPlan().plan]);
+      if (result === 'collision') continue;
+      if (result === 'duplicate') return fail(res, 409, 'duplicate', 'Эта открытка уже создана');
+      if (result.startsWith('m:')) return send(res,409,{error:'media_missing', message:'Файл недоступен. Добавьте его заново.', ids:[result.slice(2)]});
+      if (!isId(result)) throw new Error('invalid_result');
+      return send(res, 200, { id: result, key });
     }
-
-    let id = null;
-    for (let i = 0; i < 4 && !id; i++) {
-      const t = newId();
-      if (await r.set('c:' + t, data, { nx: true })) id = t;
-    }
-    if (!id) return fail(res, 503, 'no_id', 'Не удалось выделить адрес, попробуйте ещё раз');
-    // Ключ удаления знает только создатель; на сервере хранится лишь его хэш.
-    const key = newKey();
-    const ts = Date.now();
-    await Promise.all([
-      r.set('ck:' + id, sha(key)),
-      r.hset('cmeta:' + id, { ts, k: doc.kind, v: 4 }),
-      r.zadd('recent', { score: ts, member: id }),
-    ]);
-    await r.zremrangebyrank('recent', 0, -1001);
-    for (const m of media) {
-      if (!(await r.set('mo:' + m, id, { nx: true }))) { await wipeCard(r, id, data); return send(res, 409, { error: 'media_missing', ids: [m] }); }
-      await r.persist('m:' + m);
-    }
-    return send(res, 200, { id, key });
+    return fail(res, 503, 'no_id', 'Не удалось выделить адрес, попробуйте ещё раз');
   }
 
   if (req.method === 'GET') {
@@ -83,6 +90,8 @@ export default wrap(async (req, res) => {
     if (!data) { await addMiss(req, 'miss'); return fail(res, 404, 'not_found', 'Открытка не найдена'); }
     // Открытка скрыта после жалоб и ждёт проверки модератора.
     if (hid) return fail(res, 451, 'hidden', 'Скрыто после жалоб');
+    const when = opensAt(data);
+    if (when) return send(res, 200, { when, now: Date.now() });
     return send(res, 200, { data });
   }
 

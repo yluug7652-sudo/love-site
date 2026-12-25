@@ -12,6 +12,31 @@ export function createMockUpstash({ token = 'test-token' } = {}) {
   const S = (x) => (x === null || x === undefined ? null : String(x));
 
   const C = {
+    EVAL: ([script, n, ...args]) => {
+      const keys = args.slice(0, +n), vals = args.slice(+n);
+      const [a,b,c,d,z] = keys, [id,data,digest,ts,kind,replay] = vals;
+      if (script.startsWith('-- love-create')) {
+        const prev = C.GET([a]);
+        if (prev) return replay === '1' && C.GET(['ck:'+prev]) === digest && C.GET(['c:'+prev]) === data ? prev : 'duplicate';
+        if (get(b)) return 'collision';
+        for (let i=5;i<keys.length;i+=2) if (!get(keys[i]) || get(keys[i+1])) return keys[i];
+        C.SET([b,data]); C.SET([c,digest]); C.HSET([d,'ts',ts,'k',kind,'v',5,'plan',vals[6]]);
+        C.ZADD([z,ts,id]); C.ZREMRANGEBYRANK([z,0,-1001]);
+        for (let i=5;i<keys.length;i+=2) { C.SET([keys[i+1],id]); C.PERSIST([keys[i]]); }
+        C.SET([a,id,'EX',600]); return id;
+      }
+      if (!get(a) || get(b)) return 0;
+      if (script.startsWith('-- love-count')) {
+        if (C.SADD([c,id])) C.HINCRBY([d,data,1]);
+        return 1;
+      }
+      if (script.startsWith('-- love-rsvp')) {
+        if ((C.HGET([c,id]) || '') !== data) return 0;
+        if (!data && C.HLEN([c]) >= +ts) return -1;
+        C.HSET([c,id,digest]); return 1;
+      }
+      throw new Error('Unknown Lua script');
+    },
     PING: () => 'PONG',
     GET: ([k]) => { const e = get(k); if (!e) return null; if (e.type !== 'string') throw new Error('WRONGTYPE'); return e.v; },
     SET: ([k, v, ...o]) => {

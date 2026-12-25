@@ -1,3 +1,4 @@
+import { track, creationError } from '../analytics.js';
 import { $, el, ls, rand62 } from '../core/dom.js';
 import { call, ID_RE, KEY_RE } from '../core/api.js';
 import { getMine, addMine, removeMine, onMine } from '../core/store.js';
@@ -14,7 +15,7 @@ function drawGuests(j,sum,list){
  if(!j.items.length)list.append(el('li',{text:'Пока никто не ответил. Первое «С радостью!» ещё впереди.'}));
 }
 export function initOrganizer(){
- let cur=null,lastGuests=null,poll=0,personal=[];
+ let pending=null,cur=null,lastGuests=null,poll=0,personal=[];
  const refresh=async()=>{
   if(!cur?.id||document.hidden)return;
   const snapshot=cur;
@@ -61,11 +62,13 @@ export function initOrganizer(){
  onMine(renderMine);renderMine();
  addEventListener('pagehide',()=>clearInterval(poll));
  return async function create(m){
-  const data=encode(m),rid=rand62(22);
-  const r=await call('/api/cards',{method:'POST',body:{data,rid}});
+  const data=encode(m);
+  if(pending?.data!==data)pending={data,rid:rand62(43)};
+  const r=await call('/api/cards',{method:'POST',body:pending,retry:1});
+  if(!r.ok)creationError(r.status);
   let id='',key='';
   if(r.ok&&ID_RE.test(r.data?.id)&&KEY_RE.test(r.data?.key)){id=r.data.id;key=r.data.key;}
-  else if(r.status!==0&&r.status!==503){
+  else if(m.photos.length || (r.status!==0&&r.status!==503)){
    $('note').textContent=r.data?.error==='media_missing'?'Некоторые фото уже недоступны. Удалите их из приглашения и добавьте заново.':r.error||'Сервер вернул неполный ответ. Попробуйте ещё раз.';
    toast($('note').textContent,'err');return;
   }
@@ -77,7 +80,9 @@ export function initOrganizer(){
   $('gbox').hidden=!id;$('pers').hidden=!id;$('del').hidden=!id;$('rxs').hidden=!id;$('qr').replaceChildren();
   try{const cv=qrCanvas(link);$('qr').append(cv,el('a',{href:cv.toDataURL('image/png'),download:'qr-priglashenie.png',text:'Скачать QR-код · PNG'}));}
   catch{$('qr').append(el('p',{class:'hint',text:'Ссылка слишком длинная для QR-кода. Скопируйте её целиком.'}));}
-  if(id){ls.set('mine-'+id,'1');addMine({id,key,name:m.title,kind:OCC.find(x=>x[0]===m.occ)?.[1]||'Приглашение',ts:Date.now(),inv:true});refresh();poll=setInterval(refresh,20000);}
+  if(id){ls.set('mine-'+id,'1');const saved=addMine({id,key,name:m.title,kind:OCC.find(x=>x[0]===m.occ)?.[1]||'Приглашение',ts:Date.now(),inv:true});if(!saved)$('note').textContent='Ссылка создана, но ключ не сохранился. Для доступа к ответам оставьте вкладку открытой.';refresh();poll=setInterval(refresh,20000);}
   $('share').scrollIntoView({behavior:'smooth',block:'start'});
+  if(id){pending=null;track('complete','invite');}
+  return !!id;
  };
 }

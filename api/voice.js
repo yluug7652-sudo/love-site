@@ -1,5 +1,5 @@
 // Фото (image/jpeg) и голосовые (audio/*). Адрес /api/media ведёт сюда же (см. vercel.json).
-import { redis, send, fail, readBody, sameOrigin, limited, overMisses, addMiss, tooMany, magicOk, looksExecutable, wrap, isMid, rand62 } from '../lib/server.js';
+import { redis, send, fail, readBody, sameOrigin, limited, overMisses, addMiss, tooMany, magicOk, looksExecutable, wrap, isMid, rand62, opensAt, adminAuth } from '../lib/server.js';
 
 // Бесплатный Upstash принимает запрос до 1 МБ, а файл хранится в base64 (+33%), отсюда лимиты.
 const LIMITS = { audio: 450 * 1024, image: 600 * 1024 };
@@ -27,7 +27,19 @@ export default wrap(async (req, res) => {
     if (!isMid(id)) return fail(res, 400, 'bad_id', 'Некорректная ссылка на файл');
     if (await overMisses(req, 'miss', 60)) return tooMany(res);
     if (await limited(req, 'mget', 2000)) return tooMany(res);
-    const raw = await redis().get('m:' + id);
+    const r = redis();
+    const owner = await r.get('mo:' + id);
+    if (owner) {
+      const [data, hidden] = await Promise.all([r.get('c:' + owner), r.get('hid:' + owner)]);
+      if (!data || hidden || opensAt(data)) {
+        if (!req.headers.authorization || !sameOrigin(req) || await overMisses(req,'admbad',10)) return fail(res,404,'not_found','Файл недоступен');
+        if (adminAuth(req) !== 'ok') {
+          await addMiss(req,'admbad');
+          return fail(res,404,'not_found','Файл недоступен');
+        }
+      }
+    }
+    const raw = await r.get('m:' + id);
     if (!raw) { await addMiss(req, 'miss'); return fail(res, 404, 'not_found', 'Файл не найден'); }
     let t, d;
     try { ({ t, d } = JSON.parse(raw)); } catch { return fail(res, 500, 'broken', 'Файл повреждён'); }
@@ -39,7 +51,7 @@ export default wrap(async (req, res) => {
       'content-disposition': 'inline',
       'accept-ranges': 'bytes',
       // Приватный кэш: после удаления открытки файл не остаётся в общем CDN-кэше.
-      'cache-control': 'private, max-age=86400',
+      'cache-control': 'private, no-store',
     };
     // Safari запрашивает аудио по частям (Range) — отвечаем 206.
     const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));

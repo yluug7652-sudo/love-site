@@ -12,7 +12,7 @@ export function toB36(bytes, first) {
   return n.toString(36);
 }
 export function fromB36(s, first) {
-  if (typeof s !== 'string' || !/^[0-9a-z]+$/.test(s)) return null;
+  if (typeof s !== 'string' || s.length > 40000 || !/^[0-9a-z]+$/.test(s)) return null;
   let n = 0n;
   // По 10 символов за шаг (36^10 < 2^53).
   for (let i = 0; i < s.length; i += 10) {

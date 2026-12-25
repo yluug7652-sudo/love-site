@@ -1,0 +1,20 @@
+chromium 156.0.8078.79
+PASS gallery and winter · 13 demos and editor links
+PASS secret draft and template navigation
+PASS author → preview → guest → owner romantic-card
+PASS author → preview → guest → owner love-letter
+PASS author → preview → guest → owner gift-box
+PASS author → preview → guest → owner our-story
+PASS author → preview → guest → owner mini-book
+PASS author → preview → guest → owner wedding
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 26.5
+PASS gallery and winter · 13 demos and editor links
+PASS secret draft and template navigation
+PASS author → preview → guest → owner romantic-card
+PASS author → preview → guest → owner love-letter
+PASS author → preview → guest → owner gift-box
+PASS author → preview → guest → owner our-story
+PASS author → preview → guest → owner mini-book
+PASS author → preview → guest → owner wedding
+PASS event privacy, page exceptions 274

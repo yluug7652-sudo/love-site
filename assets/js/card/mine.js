@@ -19,7 +19,7 @@ function thumb(e) {
 }
 async function loadStat(e, st, rep) {
   const r = await call('/api/react?id=' + encodeURIComponent(e.id), { key: e.key || undefined });
-  if (!r.ok) { st.textContent = r.status === 404 ? 'Не найдено — возможно, удалено' : ''; return; }
+  if (!r.ok) { st.textContent = r.status === 404 ? 'Не найдено — возможно, удалено' : r.error; return; }
   st.textContent = statLine(r.data);
   if (r.data.m && r.data.m.length) {
     const t = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Ответы (' + r.data.m.length + ')' });

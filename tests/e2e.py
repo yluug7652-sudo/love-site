@@ -37,7 +37,8 @@ async def next_step(p):
     await p.wait_for_timeout(350)
 
 async def build_card(p, fmt='card', to='Вика', note='Ты самое тёплое в моей жизни', photo=True, ask='Будешь моей?', lock='', extra=None):
-    await p.goto(BASE + '/#create-' + fmt, wait_until='networkidle')
+    await p.goto(BASE + '/#create-' + fmt, wait_until='domcontentloaded')
+    await p.wait_for_selector('#stepper button')
     await p.wait_for_timeout(400)
     if await p.is_visible('#s1h'):
         await next_step(p)
@@ -277,6 +278,7 @@ async def t_invite(browser):
         await p.goto(BASE + '/invite', wait_until='networkidle'); await p.wait_for_timeout(500)
         await shot(p, 'invite-editor-desktop')
         await p.click('#fill'); await p.wait_for_timeout(400)
+        await p.click('.invite-move button:last-child'); await p.click('.invite-move button:last-child')
         await p.set_input_files('#pf', os.path.join(FIX, 'fixture.jpg')); await p.wait_for_timeout(2500)
         await p.click('#mk')
         await p.wait_for_selector('#share:not([hidden])', timeout=15000); await p.wait_for_timeout(800)
@@ -341,12 +343,15 @@ async def t_admin(browser):
         await p.fill('#token', 'admin-token-for-local-tests-123'); await p.click('#login-submit'); await p.wait_for_timeout(1500)
         ok('18. админка: вход по ADMIN_TOKEN', await p.is_visible('#workspace'))
         await shot(p, 'admin-desktop')
+        await p.click('[data-view=metrics]')
+        await p.wait_for_selector('#results .poll-label')
+        ok('5.0. сводка аналитики доступна модератору', 'Визиты' in await p.inner_text('#results'))
         ok('18. админка без ошибок', not c.errors, '; '.join(c.errors[:3]))
 
 async def t_voice(browser):
     """3. Голос: запись через MediaRecorder с виртуальным микрофоном Chromium (--use-fake-device-for-media-stream)."""
     pw = browser._voice_pw
-    b2 = await pw.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
+    b2 = await pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     try:
         ctx = await b2.new_context(viewport={'width': 390, 'height': 844}, permissions=['microphone'])
         p = await ctx.new_page(); errs = []
@@ -381,19 +386,21 @@ async def t_redis_down(browser):
         await p.request.post(os.environ.get('MOCK_CTL', ''), data=json.dumps({'down': True})) if os.environ.get('MOCK_CTL') else None
         if not os.environ.get('MOCK_CTL'):
             ok('16. недоступность Redis (браузер) — пропущено: нет MOCK_CTL', True, 'skip'); return
-        link = await build_card(p, photo=False, ask='')
-        ok('16. Redis недоступен: создана резервная ссылка #g-', '#g-' in link and await p.is_visible('#fallback-note'))
-        await shot(p, 'builder-fallback-redis-down')
-        await p.goto(BASE + '/#c-abc123def', wait_until='networkidle'); await p.wait_for_timeout(5000)
-        ok('16. получатель видит понятное сообщение и кнопку повтора', 'недоступен' in await p.inner_text('#gift-stage') and await p.is_visible('#gift-stage .btn-secondary'))
-        await shot(p, 'recipient-redis-down')
-        await p.request.post(os.environ['MOCK_CTL'], data=json.dumps({'down': False}))
+        try:
+            link = await build_card(p, photo=False, ask='')
+            ok('16. Redis недоступен: создана резервная ссылка #g-', '#g-' in link and await p.is_visible('#fallback-note'))
+            await shot(p, 'builder-fallback-redis-down')
+            await p.goto(BASE + '/#c-abc123def', wait_until='domcontentloaded'); await p.wait_for_selector('#gift-stage .btn-secondary',timeout=16000)
+            ok('16. получатель видит понятное сообщение и кнопку повтора', 'недоступен' in await p.inner_text('#gift-stage') and await p.is_visible('#gift-stage .btn-secondary'))
+            await shot(p, 'recipient-redis-down')
+        finally:
+            await p.request.post(os.environ['MOCK_CTL'], data=json.dumps({'down': False}))
 
 async def main():
     tests = [t_home, t_card_full, t_secret, t_formats, t_legacy, t_legacy_short, t_dark, t_mobile_builder, t_invite, t_legacy_invite, t_admin, t_voice, t_redis_down]
     only = sys.argv[1:]
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
+        browser = await pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), )
         browser._voice_pw = pw
         for t in tests:
             if only and t.__name__ not in only: continue

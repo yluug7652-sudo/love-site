@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://love-justforu.vercel.app/</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://love-justforu.vercel.app/invite</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://love-justforu.vercel.app/privacy</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://love-justforu.vercel.app/</loc></url>
+  <url><loc>https://love-justforu.vercel.app/invite</loc></url>
+  <url><loc>https://love-justforu.vercel.app/privacy</loc></url>
+  <url><loc>https://love-justforu.vercel.app/romantic-card</loc></url>
+  <url><loc>https://love-justforu.vercel.app/love-letter</loc></url>
+  <url><loc>https://love-justforu.vercel.app/gift-box</loc></url>
+  <url><loc>https://love-justforu.vercel.app/our-story</loc></url>
+  <url><loc>https://love-justforu.vercel.app/mini-book</loc></url>
+  <url><loc>https://love-justforu.vercel.app/wedding</loc></url>
+  <url><loc>https://love-justforu.vercel.app/tree-letter</loc></url>
+  <url><loc>https://love-justforu.vercel.app/snow-globe</loc></url>
+  <url><loc>https://love-justforu.vercel.app/new-year-box</loc></url>
+  <url><loc>https://love-justforu.vercel.app/snowfall</loc></url>
+  <url><loc>https://love-justforu.vercel.app/christmas</loc></url>
+  <url><loc>https://love-justforu.vercel.app/year-together</loc></url>
+  <url><loc>https://love-justforu.vercel.app/future-letter</loc></url>
 </urlset>

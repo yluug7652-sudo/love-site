@@ -31,5 +31,5 @@ export function parseExt(u) {
  if((m=u.match(/^https?:\/\/(?:www\.|m\.)?soundcloud\.com\/([\w.-]+\/(?:sets\/)?[\w.-]+)/)))return ['sc',m[1]];
  return null;
 }
-export function okExt(x) { const R={sp:/^(track|album|playlist)\/[A-Za-z0-9]{22}$/,yt:/^[\w-]{11}$/,sc:/^[\w.-]+\/(sets\/)?[\w.-]+$/}; return Array.isArray(x)&&R[x[0]]&&typeof x[1]==='string'&&R[x[0]].test(x[1])?[x[0],x[1]]:null; }
+export function okExt(x) { const R={sp:/^(track|album|playlist)\/[A-Za-z0-9]{22}$/,yt:/^[\w-]{11}$/,sc:/^[\w.-]+\/(sets\/)?[\w.-]+$/}; return Array.isArray(x)&&Object.hasOwn(R,x[0])&&typeof x[1]==='string'&&R[x[0]].test(x[1])?[x[0],x[1]]:null; }
 export function localDate(ts) { const d=new Date(ts),p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }

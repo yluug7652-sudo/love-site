@@ -97,6 +97,7 @@ export function mountArt(cv, key, opts = {}) {
     },
   };
   cv.__art = a;
+  if (a.still) { a.draw(); return a; }
   arts.add(a); io && io.observe(cv);
   a.draw();
   if (!timer) timer = setInterval(loop, 95);

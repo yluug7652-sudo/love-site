@@ -9,14 +9,19 @@ if ($('login-form')) {
 const reasons = {harass:'Оскорбления или травля',adult:'Неприличное содержимое',private:'Личные данные или фото без согласия',spam:'Спам или реклама',other:'Другое'};
 const features = {voice60:'Голос до 1 минуты',photos10:'До 10 фото',cards:'Особые открытки и фоны',nosign:'Без подписи сайта',logo:'Открытка с логотипом (бизнес)'};
 const prices = {p0:'Ничего',p50:'До 50 ₽',p100:'50–100 ₽',p200:'100–200 ₽',p200plus:'Больше 200 ₽'};
-const titles = {reports:'Жалобы',recent:'Последние открытки',lookup:'Поиск по ссылке',errors:'Ошибки сервера',pro:'Интерес к Pro'};
+const titles = {metrics:'События за 7 дней · UTC',reports:'Жалобы',recent:'Последние открытки',lookup:'Поиск по ссылке',errors:'Ошибки сервера',pro:'Интерес к Pro'};
 const formats = {card:'Открытка',letter:'Цифровое письмо',box:'Подарочная коробка',story:'История отношений',book:'Мини-книга'};
 let token = '', view = 'reports', request = 0, pendingAction = null;
 try { token = sessionStorage.getItem('adm') || ''; } catch {}
 const status = (text = '', error = false) => { $('status').textContent = text; $('status').classList.toggle('err', error); };
 function remember(value) { try { value ? sessionStorage.setItem('adm', value) : sessionStorage.removeItem('adm'); } catch {} }
 function signedIn(on) { $('workspace').hidden = !on; $('login').hidden = on; $('logout').hidden = !on; }
-function logout() { request++; token = ''; remember(''); signedIn(false); $('results').replaceChildren(); $('token').value = ''; status('Вы вышли. Токен удалён из этой вкладки.'); }
+const objectURLs = new Set();
+function releaseMedia() {
+  objectURLs.forEach(url=>URL.revokeObjectURL(url));
+  objectURLs.clear();
+}
+function logout() { releaseMedia(); request++; token = ''; remember(''); signedIn(false); $('results').replaceChildren(); $('token').value = ''; status('Вы вышли. Токен удалён из этой вкладки.'); }
 async function api(path = '', body) {
   const r = await call('/api/admin' + path, {method:body ? 'POST' : 'GET', body, headers:{authorization:'Bearer ' + token}});
   if (!r.ok) {
@@ -57,6 +62,28 @@ function renderItem(it) {
     const photos = [...new Set([...(Array.isArray(a[10]) ? a[10] : []),...(Array.isArray(a[15]?.m) ? a[15].m : [])])].filter(x => MID_RE.test(x) && x !== a[9]);
     photos.forEach(id => media.append(el('a',{href:mediaUrl(id),target:'_blank',rel:'noopener', 'aria-label':'Открыть фото'},el('img',{src:mediaUrl(id),alt:'Фото из открытки',loading:'lazy'}))));
     if (!invite && typeof a[9] === 'string' && MID_RE.test(a[9])) media.append(el('audio',{controls:true,preload:'none',src:mediaUrl(a[9]),'aria-label':'Голосовое сообщение'}));
+    if (media.childElementCount && (it.hidden || (!invite && a[7]>Date.now()))) {
+      const list = [...photos, ...(!invite && MID_RE.test(a[9]) ? [a[9]] : [])];
+      const button = el('button',{type:'button',class:'btn btn-secondary',text:'Открыть медиа для проверки'});
+      button.onclick = async () => {
+        button.disabled = true;
+        const current = request;
+        for (const id of list) {
+          if (request !== current || !token) return;
+          try {
+            const response = await fetch(mediaUrl(id),{headers:{authorization:'Bearer '+token},cache:'no-store'});
+            if (!response.ok) throw new Error('media');
+            const blob = await response.blob();
+            if (request !== current) return;
+            const url = URL.createObjectURL(blob);
+            objectURLs.add(url);
+            media.append(id===a[9] ? el('audio',{controls:true,src:url}) : el('img',{src:url,alt:'Фото из открытки'}));
+          } catch { media.append(el('span',{text:'Файл недоступен'})); }
+        }
+        button.remove();
+      };
+      media.replaceChildren(button);
+    }
     if (media.childElementCount) panel.append(media);
   }
   panel.append(el('div',{class:'item-meta'},el('span',{text:'Открытий: ' + (it.opens || 0)}),el('span',{text:'Ответов: ' + (it.replies || 0)}),el('span',{text:'Гостей: ' + (it.guests || 0)})));
@@ -82,6 +109,7 @@ function lookupId() {
   try { const hash = new URL(value,location.origin).hash; const id = /^#[ci]-([A-Za-z0-9]+)(?:\.[0-9a-z]+)?$/.exec(hash)?.[1]; return ID_RE.test(id || '') ? id : null; } catch { return null; }
 }
 async function load() {
+  releaseMedia();
   const seq = ++request, selected = view;
   $('lookup-form').hidden = selected !== 'lookup'; $('clear-errors').hidden = selected !== 'errors'; $('view-title').textContent = titles[selected];
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed',String(b.dataset.view === selected)));
@@ -97,6 +125,14 @@ async function load() {
   const d = r.data;
   if (d.stats) { $('stat-recent').textContent = d.stats.recent; $('stat-errors').textContent = d.stats.errors; $('stat-reports').textContent = d.items?.length || 0; }
   if (selected === 'pro') $('results').replaceChildren(renderPro(d.pro));
+  else if (selected === 'metrics') {
+    const labels = {visit:'Визиты',start:'Начало',format:'Формат',template:'Шаблон',occasion:'Повод',style:'Стиль',complete:'Создано',error:'Ошибка',share:'Отправка',convert:'Из получателя в редактор',rsvp:'Ответы гостей'};
+    const rows = Object.entries(d.totals).sort().map(([key,count])=>{
+      const [event,value] = key.split(':');
+      return el('div',{class:'poll-label'},el('span',{text:labels[event]+' · '+(formats[value]||value)}),el('b',{text:count}));
+    });
+    $('results').replaceChildren(rows.length ? el('section',{class:'panel',style:{padding:'24px',display:'grid',gap:'10px'}},...rows) : empty('Событий пока нет'));
+  }
   else if (selected === 'errors') {
     $('stat-errors').textContent = d.errors?.length || 0;
     $('results').replaceChildren(...(d.errors?.length ? d.errors.map(e => el('article',{class:'panel error-entry'},el('time',{text:date(e.ts)}),el('h3',{class:'h3',text:e.route || 'Сервер'}),el('p',{text:e.msg || 'Без описания'}))) : [empty('Ошибок в журнале нет')]));
