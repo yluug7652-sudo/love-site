@@ -241,7 +241,8 @@ async def t_legacy_short(browser):
         ok('5/9. старая зашифрованная записка (v1) расшифровывается', 'Старая тайная записка' in await p.inner_text('#gift-stage .lc-note'))
         ok('9. старое фото 12-hex показывается', await p.locator('#gift-stage .lc-gal img').count() == 1)
         await shot(p, 'recipient-legacy-c-iphone')
-        await p.goto(BASE + '/#i-abc123def', wait_until='networkidle'); await p.wait_for_timeout(500)
+        await p.goto(BASE + '/#i-abc123def', wait_until='domcontentloaded')
+        await p.wait_for_url('**/invite#i-abc123def',wait_until='domcontentloaded',timeout=10000)
         ok('старая ссылка приглашения на главной (#i-) переходит на /invite', '/invite#i-abc123def' in p.url)
         ok('старая короткая ссылка: без ошибок в консоли', not c.errors, '; '.join(c.errors[:3]))
 

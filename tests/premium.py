@@ -1,0 +1,113 @@
+"""Only on a new local dev database. Requires Playwright and both engines."""
+from playwright.sync_api import sync_playwright,expect
+from pathlib import Path
+import os,re
+base=os.getenv('BASE','http://127.0.0.1:3000')
+assert re.fullmatch(r'http://(localhost|127\.0\.0\.1):\d+',base)
+errors=[]
+def author(browser,ip,voice=False):
+    c=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,
+      permissions=['microphone'] if voice else [],reduced_motion='reduce',extra_http_headers={'x-forwarded-for':'192.0.2.'+str(ip)})
+    p=c.new_page()
+    p.set_default_timeout(16000)
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    return p
+def fits(p):
+    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+def check(b,chrome):
+    admin=author(b,144)
+    admin.goto(base+'/admin')
+    admin.fill('#token','admin-token-for-local-tests-123')
+    admin.click('#login-submit')
+    admin.click('#workspace details summary')
+    def issue():
+        with admin.expect_response(lambda r:r.url.endswith('/api/admin') and r.request.method=='POST') as rep:
+            admin.click('#issue-code')
+        code=rep.value.json()['code']
+        expect(admin.locator('#issued-code')).to_have_value(code)
+        return code
+    p=author(b,150 if chrome else 151,chrome)
+    p.goto(base+'/')
+    p.click('#atelier-compare')
+    expect(p.locator('.atelier-dialog')).to_contain_text('149 ₽')
+    p.click('.atelier-dialog .atelier-btn')
+    expect(p.locator('#tpl-grid .tpl')).to_have_count(15)
+    p.click('#tpl-grid [data-tpl=atelier-nocturne]')
+    p.fill('#f-to','Юля')
+    p.click('#next-btn')
+    p.set_input_files('#photo-input',[Path(__file__).with_name('fixture.jpg')]*10)
+    expect(p.locator('#photo-row .pslot.ok')).to_have_count(10,timeout=30000)
+    print('PASS 10 uploads')
+    if chrome:
+        p.check('#voice-minute')
+        p.click('#v-rec')
+        expect(p.locator('#v-rec-t')).to_contain_text('Стоп (60)')
+        expect(p.locator('#v-hint')).to_contain_text('Голос сохранён',timeout=74000)
+        expect(p.locator('#v-hint')).to_contain_text('Premium')
+        print('PASS minute recording')
+    p.click('#next-btn')
+    p.check('#hide-brand')
+    p.wait_for_timeout(650)
+    p.reload()
+    expect(p.locator('#hide-brand')).to_be_checked()
+    p.click('#next-btn')
+    expect(p.locator('#pv-screen [data-surface=gold]')).to_be_visible()
+    expect(p.locator('#pv-screen .lc-gal img')).to_have_count(10)
+    fits(p)
+    p.click('#next-btn')
+    p.click('#create-btn')
+    p.click('.atelier-dialog .btn-ghost')
+    p.click('#create-btn')
+    p.fill('#atelier-code','a'*24)
+    p.click('.atelier-dialog .atelier-btn')
+    expect(p.locator('#create-hint')).to_contain_text('код')
+    code=issue()
+    p.click('#create-btn')
+    p.fill('#atelier-code',code)
+    p.click('.atelier-dialog .atelier-btn')
+    expect(p.locator('#link-out')).to_be_visible(timeout=16000)
+    assert code not in p.evaluate('JSON.stringify(localStorage)')
+    link=p.input_value('#link-out')
+    assert code not in link and '#c-' in link
+    q=author(b,152 if chrome else 153)
+    q.goto(link)
+    expect(q.locator('#gift-stage .lc-gal img')).to_have_count(10)
+    expect(q.locator('.site-header')).to_be_hidden()
+    expect(q.locator('.make-own')).to_be_hidden()
+    if chrome:expect(q.locator('#gift-stage')).to_contain_text('Послушать голосовое')
+    q.click('.rx-emo button:first-child')
+    expect(q.locator('.rx-emo button.on')).to_have_count(1)
+    fits(q)
+    print('PASS preview, cancel, invalid code, redemption, unbranded gift, reaction')
+    p.goto(base+'/invite#wedding')
+    p.click('#sty [data-v=lagoon]')
+    p.check('#hide-brand')
+    for _ in range(2):p.click('.invite-move button:last-child')
+    p.click('#pv')
+    p.click('#preview-stage .envelope-seal')
+    expect(p.locator('#preview-stage .inv-paper[data-surface=glass]')).to_be_visible()
+    p.click('#preview-dialog [data-close]')
+    p.click('#mk')
+    p.fill('#atelier-code',issue())
+    p.click('.atelier-dialog .atelier-btn')
+    expect(p.locator('#lk')).to_be_visible()
+    q.goto(p.input_value('#lk'))
+    q.click('#stage .envelope-seal')
+    expect(q.locator('#stage .inv-paper[data-style=lagoon]')).to_be_visible()
+    expect(q.locator('#gft a')).to_be_hidden()
+    expect(q.locator('#rpt')).to_be_visible()
+    q.fill('.inv-rsvp input[autocomplete=name]','Гость')
+    q.click('.inv-rsvp [data-a=yes]')
+    q.click('.inv-rsvp button[type=submit]')
+    expect(q.locator('.inv-rsvp .hint.ok')).to_be_visible()
+    fits(q)
+    print('PASS premium invitation, preview and RSVP')
+    assert not errors,errors
+with sync_playwright() as pw:
+    for engine in (pw.chromium,pw.webkit):
+        chrome=engine.name=='chromium'
+        b=engine.launch(executable_path=os.getenv('CHROMIUM_PATH') if chrome else None,
+            args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'] if chrome else [])
+        print(engine.name,b.version)
+        check(b,chrome)
+        b.close()

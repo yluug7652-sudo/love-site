@@ -1,3 +1,5 @@
+import { extras } from '../premium/catalog.js';
+import { reveal } from '../premium/ui.js';
 // Экран получателя и полный предпросмотр «как увидит получатель».
 import { $, el, icon, ls, plural, reduceMotion } from '../core/dom.js';
 import { call, mediaUrl, ID_RE } from '../core/api.js';
@@ -120,7 +122,8 @@ export function mountGift(stage, M, o) {
     onOpen: o.onOpen,
   });
   stage.replaceChildren(card, actions(M, o));
-  if (o.mode === 'gift' && M.f !== 'box' && M.f !== 'letter') rain();
+  if(!['letter','box'].includes(M.f)) reveal(card,M.pro);
+  if (!M.pro?.effect && o.mode === 'gift' && M.f !== 'box' && M.f !== 'letter') rain();
   return card;
 }
 
@@ -173,6 +176,8 @@ export async function openGift(stage, hash) {
       return stateMsg(stage, 'clock', r.status === 429 ? 'Слишком много запросов' : 'Сервер ненадолго недоступен', r.error + ' Открытка никуда не делась.', retry);
     }
   }
+  if (!cid && M && extras(M).length) M=null;
+  document.body.classList.toggle('unbranded',!!M?.pro?.hide);
   if (!M) return stateMsg(stage, 'link', 'Ссылка повреждена', 'Эта открытка не открылась: ссылка повреждена или скопирована не полностью.');
 
   const o = { mode: 'gift', cid, src: (mid) => mediaUrl(mid), voiceSrc: M.voice ? mediaUrl(M.voice) : '' };

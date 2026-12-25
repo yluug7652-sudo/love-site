@@ -349,3 +349,72 @@ test('v5: публичные URL и метаданные без личных с�
     if(url!=='/privacy')assert.match(text,/og:image/);
   }
 });
+
+const issue = async () => {
+  const r=await post('/api/admin',{action:'premium'},{authorization:'Bearer admin-token-for-local-tests-123'});
+  assert.equal(r.status,200);
+  const {code}=await r.json(); assert.match(code,/^[a-zA-Z0-9]{24}$/);
+  return code;
+};
+test('Premium · concurrent redemption, privacy and safe replay',async()=>{
+  assert.equal((await post('/api/admin',{action:'premium'})).status,401);
+  const data=encode(card({t:'atelier-nocturne'}));
+  for (const code of ['', 'z'.repeat(24)]) assert.equal((await post('/api/cards',{data,code,plan:'FREE'})).status,402);
+  const code=await issue();
+  assert.ok(keys().includes('grant:'+sha(code)));
+  assert.ok(!JSON.stringify([...dev.mock.db]).includes(code));
+  const attempts=['H','K'].map(c=>({rid:c.repeat(43),data,code}));
+  const results=await Promise.all(attempts.map(body=>post('/api/cards',body)));
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,402]);
+  const i=results.findIndex(r=>r.ok), gift=await results[i].json();
+  assert.deepEqual(await (await post('/api/cards',attempts[i])).json(),gift);
+  assert.equal(dev.mock.db.get('cmeta:'+gift.id).v.get('plan'),'PREMIUM');
+  assert.deepEqual(await (await get('/api/cards?id='+gift.id)).json(),{data});
+  assert.ok(!keys().includes('grant:'+sha(code)));
+});
+test('Premium · gallery limit, failed uploads and FREE leave the grant intact',async()=>{
+  const code=await issue(),a=card();
+  const free=await (await post('/api/cards',{data:encode(a),code,plan:'PREMIUM'})).json();
+  assert.equal(dev.mock.db.get('cmeta:'+free.id).v.get('plan'),'FREE');
+  a[10]=Array.from({length:11},(_,i)=>String(i).padStart(22,'M'));
+  assert.equal((await post('/api/cards',{data:encode(a),code})).status,400);
+  a[10].pop();
+  assert.equal((await post('/api/cards',{data:encode(a),code})).status,409);
+  a[10].forEach(mid=>put(dev.mock,'m:'+mid,'{}'));
+  assert.equal((await post('/api/cards',{data:encode(a)})).status,402);
+  assert.equal((await post('/api/cards',{data:encode(a),code})).status,200);
+});
+test('Premium · options, invitations and catalog',async()=>{
+  const {premiumTemplates,weddings,requiresPremium}=await import('../assets/js/premium/catalog.js');
+  const {fresh,encode:encodeInvite,decode}=await import('../assets/js/invite/model.js');
+  assert.equal(new Set(premiumTemplates.map(t=>t.id)).size,15);
+  for (const t of premiumTemplates) assert.ok(requiresPremium(card({t:t.id})));
+  for(const [style] of weddings){
+    const data=encodeInvite({...fresh(),style,title:'Свадьба'});
+    assert.equal(decode(data).style,style);
+    assert.equal((await post('/api/cards',{data})).status,402);
+    assert.equal((await post('/api/cards',{data,code:await issue()})).status,200);
+  }
+  for(const pro of [{hide:true},{surface:'glass'},{effect:'stars'},{long:true}]){
+    const a=card({pro});
+    if(pro.long){a[9]='v'.repeat(22);put(dev.mock,'m:'+a[9],'{}');}
+    assert.equal((await post('/api/cards',{data:encode(a)})).status,402);
+  }
+});
+test('Premium · expired code is refused, maximum book keeps all 21 media',async()=>{
+  const expired=await issue();
+  dev.mock.db.get('grant:'+sha(expired)).exp=Date.now()-1;
+  assert.equal((await post('/api/cards',{data:encode(card({pro:{hide:true}})),code:expired})).status,402);
+  const mid=Array.from({length:21},(_,i)=>String(i).padStart(22,'N'));
+  mid.forEach(id=>put(dev.mock,'m:'+id,'{}'));
+  const m=mid.slice(11);
+  const a=card({f:'book',p:m.map((id,i)=>['Глава '+i,'Текст',id,'']),m,pro:{long:true}});
+  a[9]=mid[0]; a[10]=mid.slice(1,11);
+  const r=await post('/api/cards',{data:encode(a),code:await issue()});
+  assert.equal(r.status,200);
+  const {id,key}=await r.json();
+  mid.forEach(k=>assert.equal(dev.mock.db.get('mo:'+k).v,id));
+  const deleted=await fetch(B+'/api/cards?id='+id,{method:'DELETE',headers:H({'x-card-key':key})});
+  assert.equal(deleted.status,200);
+  mid.forEach(k=>assert.ok(!dev.mock.db.has('mo:'+k)&&!dev.mock.db.has('m:'+k)));
+});

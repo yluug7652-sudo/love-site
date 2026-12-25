@@ -24,6 +24,10 @@
 <p id="status" class="admin-status" role="status" aria-live="polite"></p>
 <section id="workspace" hidden aria-label="Рабочая область">
 <div class="stats"><div><strong id="stat-recent">—</strong><span>Последних сохранённых ID</span></div><div><strong id="stat-reports">—</strong><span>Открыток с жалобами</span></div><div><strong id="stat-errors">—</strong><span>Ошибок в журнале</span></div></div>
+<details class="panel"><summary>Коды Premium</summary>
+<p>Один код даёт право создать одну ссылку в течение 30 дней. Скопируйте его сейчас. Повторный просмотр недоступен.</p>
+<button type="button" class="btn btn-primary" id="issue-code">Выпустить код</button>
+<input class="input" aria-label="Одноразовый код Premium" id="issued-code" readonly hidden autocomplete="off"></details>
 <div class="admin-toolbar"><nav class="admin-tabs" aria-label="Разделы модерации"><button type="button" data-view="reports" aria-pressed="true">Жалобы</button><button type="button" data-view="recent" aria-pressed="false">Последние</button><button type="button" data-view="lookup" aria-pressed="false">Найти</button><button type="button" data-view="errors" aria-pressed="false">Ошибки сервера</button><button type="button" data-view="metrics" aria-pressed="false">Аналитика</button><button type="button" data-view="pro" aria-pressed="false">Интерес к Pro</button></nav><button id="refresh" class="btn btn-secondary btn-icon" aria-label="Обновить"><svg class="i"><use href="/assets/img/icons.svg#i-refresh"/></svg></button></div>
 <form class="lookup panel" id="lookup-form" hidden><div class="field"><label for="lookup">Ссылка на открытку, приглашение или ID</label><input id="lookup" class="input" placeholder="https://site/#c-…" autocomplete="off" spellcheck="false"></div><button class="btn btn-primary" type="submit">Найти</button></form>
 <div class="view-heading"><h2 id="view-title" class="h2">Жалобы</h2><button id="clear-errors" class="btn btn-danger" hidden>Очистить журнал</button></div>

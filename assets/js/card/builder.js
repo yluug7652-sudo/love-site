@@ -1,3 +1,6 @@
+import { options, extras } from '../premium/catalog.js';
+import { controls, authorize, showPlan } from '../premium/ui.js';
+import { compactVoice } from '../premium/voice.js';
 // Конструктор открыток: 6 этапов (выбор → слова → медиа → оформление → предпросмотр → ссылка).
 import { $, el, icon, qsa, ls, debounce, plural, rand62 } from '../core/dom.js';
 import { track, creationError } from '../analytics.js';
@@ -91,6 +94,7 @@ function clearMedia() {
   MEDIA.forEach(m => { if (m.blob) URL.revokeObjectURL(m.url); });
   MEDIA.clear();
   if (vAudio) vAudio.pause();
+  if (rec?.state==='recording') rec.stop();
   restoreSecret = false; pendingRequest = null;
   $('f-ext').value = ''; $('ext-hint').textContent = '';
 }
@@ -99,7 +103,7 @@ function loadDraft() {
   if (!d || !FORMATS.some(f => f.k === d.f) || typeof d.to !== 'string' || typeof d.note !== 'string' || !TYPES[d.type]) return false;
   clearMedia();
   M = { ...blank(), ...d, d: { ...blank().d, ...d.d }, stk: Array.isArray(d.stk) ? d.stk.filter(Array.isArray) : [] };
-  M.photos = (Array.isArray(d.photos) ? d.photos : []).filter(k => MID_RE.test(k)).slice(0,3);
+  M.photos = (Array.isArray(d.photos) ? d.photos : []).filter(k => MID_RE.test(k)).slice(0,LIMITS.photos);
   M.voice = MID_RE.test(d.voice) ? d.voice : '';
   if (['story','book'].includes(M.f)) M.p = Array.isArray(d.p) ? d.p.filter(Array.isArray) : [];
   if (M.voice) MEDIA.set(M.voice, { url: mediaUrl(M.voice), id:M.voice, state:'ok' });
@@ -164,6 +168,7 @@ export function fillTplGrid(grid, cat, inStudio) {
   });
 }
 function setFormat(f) {
+  if (M.f !== f && tplById(M.t)?.cat==='premium') M.pro={...options(M.pro),surface:'',effect:''};
   if (M.f !== f) { M.p = null; M.t = ''; }
   M.f = f; track('format',f);
   if (f === 'story' && !(Array.isArray(M.p) && M.p.length)) M.p = STORY_SAMPLE.map((e) => e.slice());
@@ -182,9 +187,13 @@ function applyTemplate(t) {
   M.type = idx < 0 ? 0 : idx; M.bg = t.bg; M.font = t.font; M.d = { tc: t.tc, fr: t.fr, lay: t.lay, dc: t.dc }; M.t = t.id;
   if (!M.note.trim() || (prevTpl && M.note === prevTpl.text) || TYPES.some((x) => x.t === M.note) || PH.some((p) => p[1] === M.note)) M.note = t.text || '';
   if (t.ask && !M.ask) M.ask = t.ask;
-  if (M.f !== t.f) setFormat(t.f);
+  const newFormat=M.f!==t.f;
+  const original=prevTpl?.payload?.() || (M.f==='story'?STORY_SAMPLE:BOOK_SAMPLE);
+  const untouched=JSON.stringify(original)===JSON.stringify(M.p);
+  if (newFormat) setFormat(t.f);
   M.t = t.id;
-  if (t.payload) M.p = t.payload();
+  M.pro={...options(M.pro),surface:t.surface||'',effect:t.effect||''};
+  if (t.payload && (newFormat || !['story','book'].includes(M.f) || untouched)) M.p = t.payload();
   if (t.future) M.when = new Date(new Date().getFullYear()+1, 0, 1, 0, 0).getTime();
 }
 
@@ -282,11 +291,12 @@ function renderPhotos() {
   const st = M.photos.map((k) => MEDIA.get(k)).filter(Boolean);
   const up = st.filter((m) => m.state === 'up').length, er = st.filter((m) => m.state === 'err').length;
   $('photo-hint').className = 'hint' + (er ? ' err' : '');
-  $('photo-hint').textContent = up ? 'Загружаю фото…' : er ? 'Не удалось загрузить ' + er + ' фото — нажми на него, чтобы повторить, или удали.' : st.length ? 'Фото сохранены ✓' : '';
+  $('photo-hint').textContent = up ? 'Загружаю фото…' : er ? 'Не удалось загрузить ' + er + ' фото — нажми на него, чтобы повторить, или удали.' : st.length ? 'Фото сохранены ✓' + (st.length>3?' · Для ссылки нужен Premium':'') : '';
 }
 function onPhotoChange(soft) { renderPhotos(); if (!soft) changed(); }
 
-let rec = null, vBlob = null, vTimer = 0, vAudio = null;
+let syncPremium;
+let rec = null, vTimer = 0, vAudio = null;
 function setVoiceUi() {
   const k = M.voice, m = k && MEDIA.get(k);
   $('v-play').hidden = !m; $('v-del').hidden = !m;
@@ -294,14 +304,19 @@ function setVoiceUi() {
   $('v-prog').hidden = !(m && m.state === 'up');
   if (m && m.state === 'up') $('v-prog').firstChild.style.setProperty('--p', Math.round(m.p * 100) + '%');
   $('v-hint').className = 'hint' + (m && m.state === 'err' ? ' err' : m && m.state === 'ok' ? ' ok' : '');
-  $('v-hint').textContent = m ? (m.state === 'up' ? 'Загружаю…' : m.state === 'err' ? (m.err || 'Не удалось сохранить голос') + ' — запиши ещё раз.' : 'Голос сохранён ✓') : '';
+  $('v-hint').textContent = m ? (m.state === 'up' ? 'Загружаю…' : m.state === 'err' ? (m.err || 'Не удалось сохранить голос') + ' — запиши ещё раз.' : 'Голос сохранён ✓'+(M.pro?.long?' · Premium':'')) : '';
 }
 function buildStep3() {
   $('photo-input').onchange = async (e) => {
     const files = [...e.target.files]; e.target.value = '';
     const room = LIMITS.photos - M.photos.length;
-    if (files.length > room) toast('Можно не больше 3 фото', 'err');
-    for (const f of files.slice(0, room)) { const k = await addPhoto(f, onPhotoChange); if (k) { M.photos.push(k); onPhotoChange(); } }
+    if (files.length > room) toast('Можно не больше 10 фото', 'err');
+    const owner=M;
+    for (const f of files.slice(0, room)) {
+      if(owner!==M || M.photos.length>=LIMITS.photos) break;
+      const k = await addPhoto(f, onPhotoChange);
+      if (k && owner===M && M.photos.length<LIMITS.photos) { M.photos.push(k); onPhotoChange(); }
+    }
   };
   $('v-rec').onclick = async () => {
     if (rec && rec.state === 'recording') { rec.stop(); return; }
@@ -316,27 +331,37 @@ function buildStep3() {
     rec = new MediaRecorder(st, mt ? { mimeType: mt, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
     const ch = [];
     rec.ondataavailable = (e) => ch.push(e.data);
-    rec.onstop = () => {
+    const limit=$('voice-minute').checked?60:15;
+    const start=performance.now();
+    rec.onstop = async () => {
+      const elapsed=performance.now()-start;
+      $('voice-minute').disabled=false;
       clearInterval(vTimer); st.getTracks().forEach((t) => t.stop()); $('voice').classList.remove('recording');
       if (M !== recordingFor) return;
-      const type = (ch[0]?.type || rec.mimeType || mt || 'audio/webm').split(';')[0];
-      vBlob = new Blob(ch, { type });
-      if (!vBlob.size || vBlob.size > 450 * 1024) { $('v-hint').textContent = 'Запись получилась слишком большой. Попробуй короче.'; return; }
+      let type = (ch[0]?.type || rec.mimeType || mt || 'audio/webm').split(';')[0];
+      let vBlob;
+      decoding++; $('v-rec').disabled=true;
+      try { vBlob=await compactVoice(new Blob(ch,{type}));type=vBlob.type; }
+      catch { $('v-hint').textContent='Не удалось обработать запись. Попробуй записать короче.'; return; }
+      finally { decoding--; $('v-rec').disabled=false; }
+      if(M!==recordingFor)return;
+      M.pro={...options(M.pro),long:limit===60 && elapsed>15000};
       const key = 'V' + ++mediaSeq;
       MEDIA.set(key, { url: URL.createObjectURL(vBlob), id: '', state: 'up', p: 0, blob: vBlob, type });
       M.voice = key; startUpload(key, setVoiceUi); setVoiceUi(); changed();
     };
-    rec.onerror = () => { st.getTracks().forEach(t => t.stop()); clearInterval(vTimer); $('voice').classList.remove('recording'); $('v-hint').textContent = 'Запись прервалась. Попробуй ещё раз.'; };
+    rec.onerror = () => { $('voice-minute').disabled=false; st.getTracks().forEach(t => t.stop()); clearInterval(vTimer); $('voice').classList.remove('recording'); $('v-hint').textContent = 'Запись прервалась. Попробуй ещё раз.'; };
     rec.start(); $('voice').classList.add('recording');
-    let n = 15; $('v-rec-t').textContent = 'Стоп (15)'; $('v-hint').textContent = 'Идёт запись…'; $('v-hint').className = 'hint';
-    vTimer = setInterval(() => { n--; $('v-rec-t').textContent = 'Стоп (' + n + ')'; if (n <= 0 && rec.state === 'recording') rec.stop(); }, 1000);
+    $('voice-minute').disabled=true;
+    let n=limit; $('v-rec-t').textContent = 'Стоп ('+limit+')'; $('v-hint').textContent = 'Идёт запись…'; $('v-hint').className = 'hint';
+    vTimer = setInterval(() => { n=Math.max(0,limit-Math.floor((performance.now()-start)/1000)); $('v-rec-t').textContent = 'Стоп (' + n + ')'; if (n <= 0 && rec.state === 'recording') rec.stop(); }, 1000);
     } catch {
       st.getTracks().forEach(t => t.stop());
       $('v-hint').textContent = 'Запись недоступна в этом браузере. Проверь разрешения микрофона.';
     }
   };
   $('v-play').onclick = () => { const m = MEDIA.get(M.voice); if (!m) return; if (vAudio) vAudio.pause(); vAudio = new Audio(m.url); vAudio.play().catch(() => {}); };
-  $('v-del').onclick = () => { M.voice = ''; if (vAudio) vAudio.pause(); setVoiceUi(); changed(); };
+  $('v-del').onclick = () => { M.voice = ''; M.pro={...options(M.pro),long:false}; if (vAudio) vAudio.pause(); setVoiceUi(); changed(); };
   chips($('mus-chips'), MUS, () => M.mu, (v) => { M.mu = v; stopMelody(); if (v !== 'none') { playMelody(v); setTimeout(stopMelody, 6000); } });
   const ext = $('f-ext');
   ext.oninput = () => { const v = ext.value.trim(); M.ext = parseExt(v); $('ext-hint').className = 'hint' + (v && !M.ext ? ' err' : M.ext ? ' ok' : ''); $('ext-hint').textContent = M.ext ? 'Плеер добавлен ✓ Встроенная мелодия отключена.' : v ? 'Не похоже на ссылку Spotify, SoundCloud или YouTube' : ''; changed(); };
@@ -372,6 +397,8 @@ function buildStep4() {
 
 // Привести все элементы управления к текущей модели (после шаблона/черновика).
 function syncAll() {
+  syncPremium();
+  $('voice-minute').checked=!!M.pro?.long;
   qsa('#fmt-pick .fmt-opt').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.f === M.f)));
   qsa('#s1-grid .tpl').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tpl === M.t)));
   $('f-to').value = M.to; $('c-to').textContent = M.to.length ? M.to.length + ' / 30' : '';
@@ -402,7 +429,7 @@ function buildStepper() {
 }
 function goStep(n) {
   n = Math.max(1, Math.min(6, n));
-  if (decoding) { toast('Подожди, пока фото обработается.'); return; }
+  if (decoding) { toast('Подожди, пока файл обработается.'); return; }
   if (rec?.state === 'recording' && n !== 3) { rec.stop(); toast('Сохраняю запись. Перейди дальше, когда она загрузится.'); return; }
   if (n !== 6 && created) resetCreated();
   step = n; document.body.dataset.step = String(n);
@@ -431,6 +458,12 @@ function playPreview() {
 // ---------- этап 6: создание ссылки ----------
 function prepareCreate() {
   if (created) return;
+  showPlan(M,()=>{
+    if(tplById(M.t)?.cat==='premium') M.t='';
+    M.pro={long:!!M.pro?.long};
+    pendingRequest=null;
+    syncAll();changed();goStep(M.photos.length>3||M.pro.long?3:5);
+  });
   const ul = $('checklist'); ul.replaceChildren();
   const ok = (t, warn) => ul.appendChild(el('li', { class: warn ? 'warn' : '' }, icon(warn ? 'info' : 'check'), el('span', { text: t })));
   const f = FORMATS.find((x) => x.k === M.f);
@@ -470,7 +503,9 @@ async function createLink() {
       const note = locked ? await seal(M2.note, lock) : M2.note;
       pendingRequest = { signature, body: { data: encodeCard(M2, note, locked ? 2 : 0), rid: rand62(43) } };
     }
+    if (!await authorize(M2,pendingRequest.body)) { $('create-hint').textContent='Можно продолжить редактирование.';return; }
     const r = await call('/api/cards', { method: 'POST', body: pendingRequest.body, retry: 1 });
+    if(r.status===402) delete pendingRequest.body.code;
     if (!r.ok) creationError(r.status);
     let link = '', id = '', key = '';
     if (r.ok && ID_RE.test(r.data?.id) && KEY_RE.test(r.data?.key)) { id = r.data.id; key = r.data.key; link = location.origin + '/#c-' + id; }
@@ -479,6 +514,7 @@ async function createLink() {
       for (const [k, m] of MEDIA) if (ids.includes(m.id) && m.blob) { m.state = 'err'; m.err = 'Файл устарел'; }
       syncAll(); $('create-hint').textContent = 'Некоторые файлы устарели — загрузите их заново на шаге «Медиа».'; $('create-hint').className = 'hint err'; return;
     } else if (r.status === 0 || r.status >= 500) {
+      if (extras(M2).length) { $('create-hint').textContent=r.error+' Повтори сохранение с тем же кодом.';$('create-hint').className='hint err';return; }
       if (M.when || usedKeys.length) {
         $('create-hint').textContent = r.error + ' Чтобы сохранить файлы и дату открытия, повтори создание короткой ссылки.';
         $('create-hint').className = 'hint err'; return;
@@ -556,6 +592,7 @@ export async function deleteCard(e) {
 function initStudio() {
   if (inited) return; inited = true;
   
+  syncPremium=controls(()=>M,changed);
   buildStepper(); buildStep1(); buildStep2(); buildStep3(); buildStep4();
   $('create-btn').onclick = createLink;
   $('link-copy').onclick = () => copyText(created.link, $('link-copy'));

@@ -19,10 +19,12 @@ export function createMockUpstash({ token = 'test-token' } = {}) {
         const prev = C.GET([a]);
         if (prev) return replay === '1' && C.GET(['ck:'+prev]) === digest && C.GET(['c:'+prev]) === data ? prev : 'duplicate';
         if (get(b)) return 'collision';
-        for (let i=5;i<keys.length;i+=2) if (!get(keys[i]) || get(keys[i+1])) return keys[i];
+        for (let i=6;i<keys.length;i+=2) if (!get(keys[i]) || get(keys[i+1])) return keys[i];
+        if (vals[6]==='PREMIUM' && C.GET([keys[5]])!=='1') return 'premium_required';
+        if (vals[6]==='PREMIUM') C.DEL([keys[5]]);
         C.SET([b,data]); C.SET([c,digest]); C.HSET([d,'ts',ts,'k',kind,'v',5,'plan',vals[6]]);
         C.ZADD([z,ts,id]); C.ZREMRANGEBYRANK([z,0,-1001]);
-        for (let i=5;i<keys.length;i+=2) { C.SET([keys[i+1],id]); C.PERSIST([keys[i]]); }
+        for (let i=6;i<keys.length;i+=2) { C.SET([keys[i+1],id]); C.PERSIST([keys[i]]); }
         C.SET([a,id,'EX',600]); return id;
       }
       if (!get(a) || get(b)) return 0;

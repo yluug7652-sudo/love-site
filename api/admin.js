@@ -1,5 +1,5 @@
 // Панель модератора: жалобы, поиск открытки по ссылке, последние открытки, ошибки сервера.
-import { redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, wipeCard, adminAuth, toObj, wrap, isId } from '../lib/server.js';
+import { rand62, sha, redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, wipeCard, adminAuth, toObj, wrap, isId } from '../lib/server.js';
 
 const parse = (s) => { try { const o = typeof s === 'string' ? JSON.parse(s) : s; return o && typeof o === 'object' ? o : null; } catch { return null; } };
 const num = (o) => Object.fromEntries(Object.entries(toObj(o)).map(([k, v]) => [k, Number(v) || 0]));
@@ -11,7 +11,7 @@ async function item(r, id) {
   ]);
   if (!data) return null;
   const m = toObj(meta), x = num(rx);
-  return { id, data, n: Number(n) || 0, hidden: !!hid, ts: Number(m.ts) || 0, reports: (rep || []).map(parse).filter(Boolean), opens: x.o || 0, replies: Number(nm) || 0, guests: Number(rv) || 0 };
+  return { id, plan:m.plan || "FREE", data, n: Number(n) || 0, hidden: !!hid, ts: Number(m.ts) || 0, reports: (rep || []).map(parse).filter(Boolean), opens: x.o || 0, replies: Number(nm) || 0, guests: Number(rv) || 0 };
 }
 
 export default wrap(async (req, res) => {
@@ -66,6 +66,13 @@ export default wrap(async (req, res) => {
     const body = await readJson(req, res, 2000);
     if (body === undefined) return;
     const { id, action } = body;
+    if (action === 'premium') {
+      if (await limited(req, 'premium-issue', 60)) return tooMany(res);
+      const code = rand62(24);
+      const ok = await r.set('grant:'+sha(code),'1',{nx:true,ex:30*86400});
+      if (!ok) return fail(res,503,'retry','Не удалось выпустить код. Повторите попытку.');
+      return send(res,200,{code});
+    }
     if (action === 'clearerrors') { await r.del('errlog'); return send(res, 200, { ok: true }); }
     if (!isId(id)) return fail(res, 400, 'bad_id', 'Некорректный id');
     if (action === 'hide') await r.set('hid:' + id, '1');

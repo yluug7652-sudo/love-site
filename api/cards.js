@@ -8,7 +8,7 @@ import {
 } from '../lib/server.js';
 
 const MAX_DATA = 24000; // символов base36 (≈15 КБ JSON): хватает на мини-книгу из 10 страниц
-const MAX_MEDIA = 14; // голос + фото открытки/таймлайна/книги
+const MAX_MEDIA = 21; // голос + фото открытки/таймлайна/книги
 
 // Базовая проверка структуры: то, что не похоже на открытку или приглашение, не сохраняем.
 function validDoc(d) {
@@ -17,10 +17,10 @@ function validDoc(d) {
   const mid = v => typeof v === 'string' && MID_NEW.test(v);
   const list = (v, n, check) => Array.isArray(v) && v.length <= n && v.every(check);
   const time = t => Number.isSafeInteger(t) && t >= 0 && t < 4e12;
-  if (!list(a[10] ?? [], 3, mid)) return false;
+  if (!list(a[10] ?? [], 10, mid)) return false;
   if (d.kind === 'inv') {
     const rs = a[18];
-    return a.length <= 21 && a[0] === 'inv' && text(a[1], 80) && !!a[1].trim() &&
+    return a.length <= 22 && a[0] === 'inv' && text(a[1], 80) && !!a[1].trim() &&
       text(a[2], 60) && text(a[3], 1000) && time(a[8]) && !a[9] &&
       [4,5,13,14,16].every(i => text(a[i], i === 14 ? 120 : 80)) &&
       list(a[15], 10, row => Array.isArray(row) && text(row[0], 8) && text(row[1], 100)) &&
@@ -60,6 +60,9 @@ export default wrap(async (req, res) => {
     if (!doc || !validDoc(doc)) return fail(res, 400, 'bad_data', 'Некорректные данные открытки');
     const r = redis();
 
+    const plan = creationPlan(doc.a).plan;
+    const grant = plan === 'PREMIUM' && typeof body.code==='string' && /^[a-zA-Z0-9]{24}$/.test(body.code)
+      ? 'grant:'+sha(body.code) : 'grant:none';
     const media = mediaIdsOf(doc.a);
     if (media.length > MAX_MEDIA) return fail(res, 400, 'too_many_media', 'Слишком много файлов');
     // v5 uses a client-generated 256-bit secret for safe retries. Only its hash is stored.
@@ -69,8 +72,9 @@ export default wrap(async (req, res) => {
     const reqKey = 'rq:' + sha(rid).slice(0, 32);
     for (let i = 0; i < 4; i++) {
       const id = newId();
-      const result = await r.eval(CREATE, [reqKey, 'c:'+id, 'ck:'+id, 'cmeta:'+id, 'recent',
-        ...media.flatMap(m => ['m:'+m, 'mo:'+m])], [id, data, sha(key), Date.now(), doc.kind, replay ? '1' : '0', creationPlan().plan]);
+      const result = await r.eval(CREATE, [reqKey, 'c:'+id, 'ck:'+id, 'cmeta:'+id, 'recent', grant,
+        ...media.flatMap(m => ['m:'+m, 'mo:'+m])], [id, data, sha(key), Date.now(), doc.kind, replay ? '1' : '0', plan]);
+      if (result === 'premium_required') return fail(res,402,'premium_required','Нужен действующий код Premium. Проверьте код или вернитесь к бесплатным настройкам.');
       if (result === 'collision') continue;
       if (result === 'duplicate') return fail(res, 409, 'duplicate', 'Эта открытка уже создана');
       if (result.startsWith('m:')) return send(res,409,{error:'media_missing', message:'Файл недоступен. Добавьте его заново.', ids:[result.slice(2)]});

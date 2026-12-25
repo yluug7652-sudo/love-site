@@ -1,3 +1,4 @@
+import { reveal } from '../premium/ui.js';
 // Отрисовка открытки во всех форматах. Одна и та же функция используется в живом предпросмотре,
 // в полном предпросмотре «как увидит получатель» и у самого получателя — поэтому расхождений нет.
 import { el, icon, plural, reduceMotion, fmtDate } from '../core/dom.js';
@@ -150,7 +151,7 @@ function artBlock(M, o) {
 
 function shell(M, cls) {
   const tc = TCOL.find((x) => x[0] === M.d.tc);
-  const c = el('article', { class: 'lc ' + cls, dataset: { bg: M.bg, font: M.font, fr: M.d.fr, lay: M.d.lay, dark: isDarkBg(M) ? '1' : '0' } });
+  const c = el('article', { class: 'lc ' + cls, dataset: { surface:M.pro?.surface||'', bg: M.bg, font: M.font, fr: M.d.fr, lay: M.d.lay, dark: isDarkBg(M) ? '1' : '0' } });
   if (tc && tc[2]) c.style.setProperty('--tc', tc[2]);
   c.style.setProperty('--ff', FF[M.font] || FF.serif);
   return c;
@@ -190,7 +191,7 @@ function renderLetter(M, o) {
   btn.onclick = () => {
     btn.disabled = true; c.classList.add('opening'); hint.hidden = true;
     const t = reduceMotion() ? 0 : 1400;
-    setTimeout(() => { paper.hidden = false; c.classList.add('is-open'); o.onOpen && o.onOpen(); rain(18); }, t);
+    setTimeout(() => { paper.hidden = false; c.classList.add('is-open'); o.onOpen && o.onOpen(); if(M.pro?.effect) reveal(c,M.pro); else rain(18); }, t);
   };
   return c;
 }
@@ -212,8 +213,8 @@ function renderBox(M, o) {
     if (c.classList.contains('opening')) return;
     c.classList.add('opening'); hint.hidden = true;
     const t = reduceMotion() ? 0 : 1500;
-    setTimeout(() => { rain(30); }, reduceMotion() ? 0 : 700);
-    setTimeout(() => { stage.hidden = true; inner.hidden = false; c.classList.add('is-open'); o.onOpen && o.onOpen(); }, t);
+    if (!M.pro?.effect) setTimeout(() => { rain(30); }, reduceMotion() ? 0 : 700);
+    setTimeout(() => { stage.hidden = true; inner.hidden = false; reveal(c,M.pro); c.classList.add('is-open'); o.onOpen && o.onOpen(); }, t);
   };
   return c;
 }
@@ -296,7 +297,7 @@ export function renderGift(M, o) {
 export function renderThumb(tpl) {
   const t = TYPES.findIndex((x) => x.k === tpl.k);
   const cv = el('canvas', { class: 'lc-cv', width: 56, height: 56, 'aria-hidden': 'true' });
-  const box = el('div', { class: 'tpl-thumb lc', dataset: { bg: tpl.bg, fr: tpl.fr, dark: DARK_BGS.has(tpl.bg) ? '1' : '0' } }, el('div', { class: 'lc-art' }, cv));
+  const box = el('div', { class: 'tpl-thumb lc', dataset: { surface:tpl.surface||'', bg: tpl.bg, fr: tpl.fr, dark: DARK_BGS.has(tpl.bg) ? '1' : '0' } }, el('div', { class: 'lc-art' }, cv));
   if (tpl.id === 'ny-globe') box.firstChild.classList.add('snow-globe');
   mountArt(cv, TYPES[t < 0 ? 0 : t].k, { dark: DARK_BGS.has(tpl.bg), still: true });
   return box;

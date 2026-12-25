@@ -1,3 +1,4 @@
+import { compare } from './premium/ui.js';
 // Точка входа главной страницы: маршруты (главная / конструктор / получатель), секции главной.
 import { $, el, icon, qsa, ls } from './core/dom.js';
 import { initReveal, initCommon, openModal, toast, floatHearts } from './core/ui.js';
@@ -18,6 +19,7 @@ const robots = document.querySelector('meta[name=robots]') || el('meta', { name:
 document.head.appendChild(robots);
 
 function setView(v) {
+  document.body.classList.remove('unbranded');
   document.body.dataset.view = v;
   ['home', 'studio', 'gift'].forEach((k) => { $(k).hidden = k !== v; });
   document.body.classList.toggle('viewer', v === 'gift');
@@ -63,6 +65,12 @@ function buildHome() {
     cats.appendChild(b);
   });
   fillTplGrid($('tpl-grid'), 'all', false);
+  const collection=()=>{
+    cats.querySelector('[data-v=premium]').click();
+    cats.scrollIntoView({block:'center'});
+  };
+  $('atelier-open').onclick=collection;
+  $('atelier-compare').onclick=()=>compare(collection);
   // демо-открытка в hero
   const demo = { ...blank(), type: 0, to: 'Для тебя', note: 'Это сердечко бьётся только для тебя ♥', bg: 'powder', font: 'elegant', d: { tc: 'auto', fr: 'soft', lay: 'center', dc: 'hearts' }, stk: [[6, 12, 14], [7, 74, 70]] };
   

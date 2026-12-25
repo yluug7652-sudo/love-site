@@ -1,3 +1,4 @@
+import { premiumTemplates } from '../premium/catalog.js';
 import { winter, memories } from '../collection.js';
 import { winterEnabled } from '../settings.js';
 // Справочники открыток. ВАЖНО: в старых ссылках тип, шрифт, фон, мелодия и стикер хранятся по индексу/ключу —
@@ -88,5 +89,7 @@ if (winterEnabled) {
   CATS.splice(1,0,['winter','Новый год']);
   TEMPLATES.push(...seasonal);
 }
+CATS.splice(1,0,['premium','✦ Premium']);
+TEMPLATES.push(...premiumTemplates);
 export const tplById = (id) => TEMPLATES.find((t) => t.id === id) || null;
 export const has = (list, v) => list.some((x) => x[0] === v);

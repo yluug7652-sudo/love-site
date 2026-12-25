@@ -67,7 +67,7 @@ write('sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${paths.map(p=>'  <url><loc>'+origin+'/'+p+'</loc></url>').join('\n')}
 </urlset>`);
-console.log('LOVE CARDS 5.0 · '+paths.length+' public URLs · winter '+enabled);
+console.log('LOVE CARDS 5.1 · '+paths.length+' public URLs · winter '+enabled);
 
 // Only static public files are served. Vercel bundles api/ independently.
 const { mkdirSync, cpSync } = await import('node:fs');

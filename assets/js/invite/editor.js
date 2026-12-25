@@ -1,3 +1,5 @@
+import { options, PHOTO_MAX, weddingDesign } from '../premium/catalog.js';
+import { controls, showPlan } from '../premium/ui.js';
 import { setupSteps } from './steps.js';
 import { $, el, icon, qsa, ls, debounce } from '../core/dom.js';
 import { upload, mediaUrl, MID_RE } from '../core/api.js';
@@ -20,16 +22,24 @@ export function initEditor(onCreate) {
   $('txc').textContent=$('txt').value.length+' / 1000';$('rsvf').hidden=!m.rsvp.on;
   $('es').textContent=$('ext').value.trim()?(m.ext?'Плеер добавлен ✓':'Не похоже на ссылку Spotify, SoundCloud или YouTube.'):'';
   $('es').classList.toggle('err',!!$('ext').value.trim()&&!m.ext);
-  return m;
+  showPlan(m,()=>{
+    if(weddingDesign(m.style)){m.style='wedding';pressed('sty',m.style);}
+    m.pro={};syncPremium();refresh(true);
+    $('note').textContent=m.photos.length>3?'Оставьте до трёх фото для Free.':'Базовое оформление выбрано. Посмотрите результат перед отправкой.';
+  });return m;
  };
- const save=()=>{const d={f:{},photos:m.photos,rsv:$('rsv').checked,occ:m.occ,sty:m.style,cols:m.cols,prog:qsa('.program-row',$('prog')).map(r=>[r.querySelector('.pt').value,r.querySelector('.px').value])};FIELDS.forEach(k=>d.f[k]=$(k).value);return ls.set('inv-draft',d);};
+ const save=()=>{const d={f:{},pro:m.pro,photos:m.photos,rsv:$('rsv').checked,occ:m.occ,sty:m.style,cols:m.cols,prog:qsa('.program-row',$('prog')).map(r=>[r.querySelector('.pt').value,r.querySelector('.px').value])};FIELDS.forEach(k=>d.f[k]=$(k).value);return ls.set('inv-draft',d);};
  const render=()=>{$('stage').replaceChildren(buildInvitation(read(),{prev:true,urls:photos.filter(p=>p.url).map(p=>p.url)}));};
  const later=debounce(render,150);
  const refresh=(now=false)=>{read();const saved=save();if(!saved)$('note').textContent='Не удалось сохранить черновик в этом браузере. Не закрывайте страницу до создания ссылки.';if(now)render();else later();};
  const setPh=()=>{const s=SAMPLE[m.occ];[['ttl','ttl'],['top','top'],['txt','txt'],['sgn','sgn'],['grt','grt'],['plc','plc'],['adr','adr'],['drs','drs']].forEach(([id,k])=>$(id).placeholder=s[k]||'');$('lvocc').textContent=OCC.find(x=>x[0]===m.occ)[1].toLowerCase();};
  const fontSync=()=>{pressed('fntp',$('fnt').value);pressed('fntx',$('fnt').value);if(FNT.findIndex(f=>f[0]===$('fnt').value)>=3)$('fntx').hidden=false;$('fmore').textContent=$('fntx').hidden?'Ещё шрифты +':'Скрыть шрифты −';$('fmore').setAttribute('aria-expanded',String(!$('fntx').hidden));};
  OCC.forEach(([k,n,ic])=>$('occ').append(el('button',{type:'button',dataset:{v:k},onclick:()=>{m.occ=k;pressed('occ',k);setPh();refresh(true);}},icon(ic),el('span',{text:n}))));
- STY.forEach(([k,n])=>{const sw=el('span',{class:'template-swatch',dataset:{style:k}},el('span',{text:'А & М'}),el('small',{text:'ПРИГЛАШЕНИЕ'}));$('sty').append(el('button',{type:'button',class:'template-option',dataset:{v:k},'aria-label':n,onclick:()=>{m.style=k;pressed('sty',k);refresh(true);}},sw,el('span',{text:n})));});
+ const syncPremium=controls(()=>m,()=>refresh(true));
+ STY.forEach(([k,n])=>{
+  if(weddingDesign(k)) n+=' ✦ Premium';const sw=el('span',{class:'template-swatch',dataset:{style:k}},el('span',{text:'А & М'}),el('small',{text:'ПРИГЛАШЕНИЕ'}));$('sty').append(el('button',{type:'button',class:'template-option',dataset:{v:k},'aria-label':n,onclick:()=>{m.style=k;
+  const preset={palace:['gold','stars'],lagoon:['glass','stars'],camellia:['gold','petals']}[k]||['',''];
+  m.pro={...options(m.pro),surface:preset[0],effect:preset[1]};syncPremium();pressed('sty',k);refresh(true);}},sw,el('span',{text:n})));});
  FNT.forEach(([k,n,font],i)=>$(i<3?'fntp':'fntx').append(el('button',{type:'button',class:'chip',text:n,dataset:{v:k},style:{fontFamily:font},onclick:()=>{$('fnt').value=k;fontSync();refresh(true);}})));
  $('fntp').append(el('button',{type:'button',class:'chip',id:'fmore','aria-controls':'fntx',onclick:()=>{$('fntx').hidden=!$('fntx').hidden;$('fmore').textContent=$('fntx').hidden?'Ещё шрифты +':'Скрыть шрифты −';$('fmore').setAttribute('aria-expanded',String(!$('fntx').hidden));}}));
  qsa('button',$('frmp')).forEach(b=>b.addEventListener('click',()=>{$('frm').value=b.dataset.v;pressed('frmp',b.dataset.v);refresh(true);}));
@@ -46,13 +56,13 @@ export function initEditor(onCreate) {
  }
  function renderThumbs(){
   $('thumbs').replaceChildren(...photos.filter(p=>p.url).map((p,i)=>el('div',{class:'photo-thumb'},el('img',{src:p.url,alt:'Фото '+(i+1)}),el('button',{type:'button','aria-label':'Убрать фото '+(i+1),text:'×',onclick:()=>{photos=photos.filter(x=>x!==p);URL.revokeObjectURL(p.url);renderThumbs();refresh(true);}}),el('small',{text:p.id?'Загружено':p.error?'Ошибка загрузки':'Загрузка…'}))));
-  $('pb').disabled=busy||photos.length>=3;
+  $('pb').disabled=busy||photos.length>=PHOTO_MAX;
  }
  $('pb').addEventListener('click',()=>$('pf').click());
  $('pf').addEventListener('change',async e=>{
   const all=[...e.target.files];e.target.value='';
-  const room=3-photos.length;if(!room){$('ps').textContent='Можно добавить максимум 3 фото. Удалите одно, чтобы выбрать другое.';return;}
-  const messages=[];if(all.length>room)messages.push('Можно добавить только 3 фото. Лишние файлы не выбраны.');
+  const room=PHOTO_MAX-photos.length;if(!room){$('ps').textContent='Можно добавить максимум 10 фото. Удалите одно, чтобы выбрать другое.';return;}
+  const messages=[];if(all.length>room)messages.push('Можно добавить только 10 фото. Лишние файлы не выбраны.');
   busy=true;$('pb').disabled=true;$('mk').disabled=true;$('photo-progress').hidden=false;
   for(const f of all.slice(0,room)){
    if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(f.type)){messages.push('Файл «'+f.name+'» не подходит. Выберите JPEG, PNG, WebP или HEIC.');continue;}
@@ -79,7 +89,7 @@ export function initEditor(onCreate) {
  $('clear').addEventListener('click',()=>{
   if(!confirm('Очистить всё приглашение и сохранённый черновик?'))return;
   FIELDS.forEach(k=>$(k).value='');$('fnt').value='script';$('frm').value='vy';$('rmx').value='2';$('rsv').checked=true;
-  photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];m.cols=[];$('prog').replaceChildren();renderCols();renderThumbs();fontSync();pressed('frmp','vy');$('ps').textContent='';refresh(true);ls.del('inv-draft');
+  photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];m.cols=[];m.style='classic';pressed('sty',m.style);m.pro={};syncPremium();$('prog').replaceChildren();renderCols();renderThumbs();fontSync();pressed('frmp','vy');$('ps').textContent='';refresh(true);ls.del('inv-draft');
  });
  const showPreview=()=>{$('preview-stage').replaceChildren(envelope(read(),{prev:true,urls:photos.filter(p=>p.url).map(p=>p.url)}));openModal($('preview-dialog'));};
  $('pv').addEventListener('click',showPreview);$('preview-top').addEventListener('click',showPreview);
@@ -100,7 +110,7 @@ export function initEditor(onCreate) {
  });
  const d=ls.get('inv-draft');
  if(d&&typeof d==='object'){
-  photos=(Array.isArray(d.photos)?d.photos:[]).filter(id=>MID_RE.test(id)).slice(0,3).map(id=>({id,url:mediaUrl(id)}));
+  m.pro=options(d.pro);photos=(Array.isArray(d.photos)?d.photos:[]).filter(id=>MID_RE.test(id)).slice(0,PHOTO_MAX).map(id=>({id,url:mediaUrl(id)}));
   renderThumbs();
   FIELDS.forEach(k=>{if(typeof d.f?.[k]==='string')$(k).value=d.f[k];});
   if(/T\d\d:\d\d$/.test(d.f?.edt||''))$('edt').value=d.f.edt.slice(-5);
@@ -110,7 +120,7 @@ export function initEditor(onCreate) {
   m.cols=(Array.isArray(d.cols)?d.cols:[]).filter(x=>/^#[0-9a-f]{6}$/i.test(x)).slice(0,5);
   (Array.isArray(d.prog)?d.prog:[]).slice(0,10).filter(Array.isArray).forEach(p=>addProg(String(p[0]||'').slice(0,8),String(p[1]||'').slice(0,100)));
  }
- pressed('occ',m.occ);pressed('sty',m.style);pressed('frmp',$('frm').value);fontSync();renderCols();setPh();render();setupSteps();
+ pressed('occ',m.occ);pressed('sty',m.style);pressed('frmp',$('frm').value);fontSync();renderCols();setPh();syncPremium();render();setupSteps();
  if(location.hash==='#wedding'){
    history.replaceState(null,'',location.pathname);
    if(!d || confirm('Заменить черновик свадебным примером?')){
