@@ -1,3 +1,4 @@
+import { liquid } from './liquid.js';
 import { $, el, reduceMotion } from '../core/dom.js';
 import { extras, options, PRICE } from './catalog.js';
 const price = PRICE/100+' ₽';
@@ -19,7 +20,7 @@ export function compare(go) {
   const rows=[
     ['','Free','Premium'],['Цена за подарок','0 ₽',price],['Шаблоны','Базовые','+15 авторских'],
     ['Фото в галерее','До 3','До 10'],['Голос в подарке','15 секунд','60 секунд'],
-    ['Приглашения','8 стилей','+3 свадебных'],['Отделка','Стандартная','+ золото и стекло'],
+    ['Приглашения','8 стилей','+3 свадебных'],['Отделка','Стандартная','+ золото и два вида стекла'],
     ['Эффекты открытия','Базовые','+ звёзды и лепестки'],['Подпись сайта','Есть','Можно скрыть']
   ];
   content.append(el('table',{'aria-label':'Сравнение тарифов'},el('tbody',{},...rows.map((row,i)=>el('tr',{},...row.map((text,j)=>el(i&&j?'td':'th',{text,scope:i&&!j?'row':!i?'col':null})))))),
@@ -37,18 +38,28 @@ export function controls(model,changed) {
   function update(key,value) {
     const m=model();
     m.pro={...options(m.pro),[key]:value};
-    changed();
+    sync();changed();
   }
   host.append(el('div',{class:'atelier-top'},el('strong',{text:'✦ Premium'}),button('Сравнить тарифы',()=>compare(),'btn-ghost btn-sm')));
-  const surface=choices('Отделка','surface',[['','Обычная'],['gold','Сусальное золото'],['glass','Матовое стекло']]);
+  const sample=el('button',{type:'button',class:'liquid-sample',dataset:{surface:'liquid'},
+    onclick:()=>update('surface',model().pro?.surface==='liquid'?'':'liquid')},
+    el('span',{class:'liquid-sample-name',text:'Жидкое стекло'}),
+    el('span',{class:'liquid-sample-state'}));
+  liquid(sample);
+  host.append(sample);
+  const surface=choices('Отделка','surface',[['','Обычная'],['gold','Сусальное золото'],['glass','Матовое стекло'],['liquid','Жидкое стекло']]);
   const effect=choices('При открытии','effect',[['','Обычный эффект'],['stars','Звёздный дождь'],['petals','Вальс лепестков']]);
   const hide=el('input',{type:'checkbox',id:'hide-brand',onchange:()=>update('hide',hide.checked)});
   host.append(el('label',{class:'atelier-check'},hide,'Скрыть подпись LOVE CARDS'),
     el('small',{class:'hint',text:'Примерка бесплатна. Для ссылки с дополнительными опциями нужен код Premium.'}));
-  return ()=>{
+  function sync(){
     const p=options(model().pro);
+    const active=p.surface==='liquid';
+    sample.setAttribute('aria-pressed',String(active));
+    sample.querySelector('.liquid-sample-state').textContent=active?'✓ Выбрано':'Примерить';
     surface.value=p.surface; effect.value=p.effect;hide.checked=p.hide;
-  };
+  }
+  return sync;
 }
 export function showPlan(m,reset) {
   const reasons=extras(m), box=$('atelier-plan');

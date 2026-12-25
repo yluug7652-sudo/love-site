@@ -1,6 +1,6 @@
 {
   "name": "love-cards",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "dev": "node dev/server.js",
     "test": "node --test tests/api.test.js",
     "test:launch": "python3 tests/launch.py",
+    "test:liquid": "python3 tests/liquid.py",
     "test:premium": "python3 tests/premium.py && python3 tests/free.py && python3 tests/designs.py",
     "test:e2e": "python3 tests/e2e.py"
   },

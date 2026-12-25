@@ -1,0 +1,5 @@
+chromium PASS premium → Free, book + invitation
+chromium PASS narrow view, minute recompression [450044, 60]
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit PASS premium → Free, book + invitation
+webkit PASS narrow view, minute recompression [450044, 59.999875]

@@ -1,3 +1,4 @@
+import { liquid } from '../premium/liquid.js';
 import { reveal } from '../premium/ui.js';
 // Отрисовка открытки во всех форматах. Одна и та же функция используется в живом предпросмотре,
 // в полном предпросмотре «как увидит получатель» и у самого получателя — поэтому расхождений нет.
@@ -152,6 +153,7 @@ function artBlock(M, o) {
 function shell(M, cls) {
   const tc = TCOL.find((x) => x[0] === M.d.tc);
   const c = el('article', { class: 'lc ' + cls, dataset: { surface:M.pro?.surface||'', bg: M.bg, font: M.font, fr: M.d.fr, lay: M.d.lay, dark: isDarkBg(M) ? '1' : '0' } });
+  liquid(c);
   if (tc && tc[2]) c.style.setProperty('--tc', tc[2]);
   c.style.setProperty('--ff', FF[M.font] || FF.serif);
   return c;

@@ -395,7 +395,7 @@ test('Premium · options, invitations and catalog',async()=>{
     assert.equal((await post('/api/cards',{data})).status,402);
     assert.equal((await post('/api/cards',{data,code:await issue()})).status,200);
   }
-  for(const pro of [{hide:true},{surface:'glass'},{effect:'stars'},{long:true}]){
+  for(const pro of [{hide:true},{surface:'glass'},{surface:'liquid'},{effect:'stars'},{long:true}]){
     const a=card({pro});
     if(pro.long){a[9]='v'.repeat(22);put(dev.mock,'m:'+a[9],'{}');}
     assert.equal((await post('/api/cards',{data:encode(a)})).status,402);

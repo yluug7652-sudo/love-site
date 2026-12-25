@@ -1,0 +1,9 @@
+chromium 156.0.8078.79
+PASS interactive reflection, draft, preview, code, reduced motion, reaction
+PASS invitation, envelope, code, RSVP
+PASS letter, box, story and book
+Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+webkit 26.5
+PASS interactive reflection, draft, preview, code, reduced motion, reaction
+PASS invitation, envelope, code, RSVP
+PASS letter, box, story and book
