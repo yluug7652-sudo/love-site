@@ -1,4 +1,6 @@
-import { $, el } from './core/dom.js';
+import { enterStudio, leaveStudio } from './premium/studio.js';
+import { FORMATS } from './card/data.js';
+import { $, el, icon, ls } from './core/dom.js';
 import { call, ID_RE, MID_RE, mediaUrl } from './core/api.js';
 import { decodeArr } from './core/codec.js';
 import { initCommon, openModal, toast } from './core/ui.js';
@@ -6,6 +8,44 @@ import { initCommon, openModal, toast } from './core/ui.js';
 initCommon();
 // Legal and not-found pages reuse only the shared theme/header initialization.
 if ($('login-form')) {
+leaveStudio();
+function openOwner(url){
+  if (!enterStudio(token)) {
+    status('Войдите заново и разрешите хранение данных вкладки, чтобы открыть редактор.',true);
+    return;
+  }
+  location.assign(url);
+}
+const gifts=[...FORMATS,{k:'invite',n:'Приглашение',ic:'mail'}];
+for(const {k,n,ic} of gifts) {
+  const b=el('button',{type:'button',dataset:{format:k}},icon(ic),el('span',{text:n}));
+  b.onclick=()=>{
+    if(k==='invite')return openOwner('/invite');
+    if(ls.get('owner-card-draft') && !confirm('Начать новый подарок вместо черновика владельца? Чтобы вернуться к черновику, нажмите «Отмена», затем «Продолжить подарок».'))return;
+    openOwner('/#create-'+k);
+  };
+  $('owner-formats').append(b);
+}
+$('resume-card').onclick=()=>openOwner('/#create');
+$('resume-inv').onclick=()=>openOwner('/invite');
+function showDrafts(){
+  $('resume-card').hidden=!ls.get('owner-card-draft');
+  $('resume-inv').hidden=!ls.get('owner-inv-draft');
+}
+addEventListener('pageshow',e=>{
+  if(e.persisted)location.reload();
+});
+$('copy-code').onclick=async()=>{
+  const field=$('issued-code');
+  field.select();
+  try {
+    await navigator.clipboard.writeText(field.value);
+    $('code-status').textContent='Код скопирован. Передайте его автору подарка.';
+  } catch {
+    field.focus();field.select();
+    $('code-status').textContent='Код выделен. Выберите «Копировать» на устройстве.';
+  }
+};
 const reasons = {harass:'Оскорбления или травля',adult:'Неприличное содержимое',private:'Личные данные или фото без согласия',spam:'Спам или реклама',other:'Другое'};
 const features = {voice60:'Голос до 1 минуты',photos10:'До 10 фото',cards:'Особые открытки и фоны',nosign:'Без подписи сайта',logo:'Открытка с логотипом (бизнес)'};
 const prices = {p0:'Ничего',p50:'До 50 ₽',p100:'50–100 ₽',p200:'100–200 ₽',p200plus:'Больше 200 ₽'};
@@ -17,16 +57,23 @@ const status = (text = '', error = false) => { $('status').textContent = text; $
 function remember(value) { try { value ? sessionStorage.setItem('adm', value) : sessionStorage.removeItem('adm'); } catch {} }
 $('issue-code').onclick = async () => {
   const button = $('issue-code'), field = $('issued-code'), session = token;
+  if(field.value && !confirm('Выпустить ещё один код? Предыдущий останется действительным, но его больше не будет видно.'))return;
   button.disabled = true;
   try {
     const r = await api('', {action:'premium'});
     if (r.ok && token === session) {
-      field.hidden = false; field.value = r.data.code; field.select();
-      status('Код выпущен. Передайте его только получателю.');
+      $('issued-row').hidden = false; field.value = r.data.code; field.select();
+      $('code-status').textContent='Код выпущен. Скопируйте его до ухода со страницы.';
     }
   } finally { button.disabled = false; }
 };
-function signedIn(on) { if (!on) { $('issued-code').value=''; $('issued-code').hidden=true; } $('workspace').hidden = !on; $('login').hidden = on; $('logout').hidden = !on; }
+function signedIn(on) {
+  if(on)showDrafts();
+  else {
+    leaveStudio();
+    $('issued-code').value=''; $('issued-row').hidden=true; $('code-status').textContent='';
+  }
+   $('workspace').hidden = !on; $('login').hidden = on; $('logout').hidden = !on; }
 const objectURLs = new Set();
 function releaseMedia() {
   objectURLs.forEach(url=>URL.revokeObjectURL(url));
@@ -77,7 +124,8 @@ function renderItem(it) {
       const list = [...photos, ...(!invite && MID_RE.test(a[9]) ? [a[9]] : [])];
       const button = el('button',{type:'button',class:'btn btn-secondary',text:'Открыть медиа для проверки'});
       button.onclick = async () => {
-        button.disabled = true;
+        if(field.value && !confirm('Выпустить ещё один код? Предыдущий останется действительным, но его больше не будет видно.'))return;
+  button.disabled = true;
         const current = request;
         for (const id of list) {
           if (request !== current || !token) return;

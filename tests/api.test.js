@@ -418,3 +418,41 @@ test('Premium · expired code is refused, maximum book keeps all 21 media',async
   assert.equal(deleted.status,200);
   mid.forEach(k=>assert.ok(!dev.mock.db.has('mo:'+k)&&!dev.mock.db.has('m:'+k)));
 });
+
+test('Admin studio · server authorization, no grants spent and replay safe',async()=>{
+  const data=encode(card({t:'atelier-nocturne',pro:{surface:'liquid',hide:true}}));
+  const owner={authorization:'Bearer admin-token-for-local-tests-123'};
+  const path='/api/admin?view=create';
+  const code=await issue();
+  assert.equal((await post(path,{data})).status,401);
+  assert.equal((await post(path,{data},{authorization:'Bearer invalid'})).status,401);
+  assert.equal((await post(path,{data},{...owner,origin:'https://example.com'})).status,403);
+  assert.equal((await post('/api/cards',{data,owner:true,role:'admin',plan:'FREE'})).status,402);
+  assert.equal((await post('/api/cards?view=create',{data},owner)).status,402);
+  assert.equal((await post(path,{data:'bad'},owner)).status,400);
+  const a=card({pro:{hide:true}});a[10]=['k'.repeat(22)];
+  assert.equal((await post(path,{data:encode(a)},owner)).status,409);
+  const body={data,rid:'B'.repeat(43)};
+  const r=await post(path,body,owner);
+  assert.equal(r.status,200);
+  const created=await r.json();
+  assert.deepEqual(await (await post(path,body,owner)).json(),created);
+  assert.equal(dev.mock.db.get('cmeta:'+created.id).v.get('plan'),'PREMIUM');
+  assert.deepEqual(await (await get('/api/cards?id='+created.id)).json(),{data});
+  assert.equal((await post(path,{data,code},owner)).status,200);
+  assert.ok(keys().includes('grant:'+sha(code)));
+  assert.equal((await post('/api/cards',{data,code})).status,200);
+  assert.equal((await post('/api/cards',{data,code})).status,402);
+});
+test('Admin studio · invitation free and premium, public policy unchanged',async()=>{
+  const {fresh,encode:encodeInvite}=await import('../assets/js/invite/model.js');
+  const owner={authorization:'Bearer admin-token-for-local-tests-123'};
+  for(const style of ['classic','palace']){
+    const data=encodeInvite({...fresh(),style,title:'Свадьба'});
+    const r=await post('/api/admin?view=create',{data},owner);
+    assert.equal(r.status,200);
+    const {id}=await r.json();
+    assert.equal(dev.mock.db.get('cmeta:'+id).v.get('plan'),style==='classic'?'FREE':'PREMIUM');
+    assert.equal((await post('/api/cards',{data})).status,style==='classic'?200:402);
+  }
+});

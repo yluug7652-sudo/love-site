@@ -110,3 +110,6 @@ body.viewer.unbranded :is(.site-header,.site-footer,.make-own,#gft a){display:no
 .atelier-free{display:block;margin-top:12px;max-width:100%;white-space:normal}
 @media(max-width:900px){.atelier-links{justify-content:center;gap:6px 16px}}
 @media(max-width:359px){.atelier-banner small{letter-spacing:.06em}.atelier-stack{right:13%;top:60px}.atelier-actions .btn{padding-inline:7px}.atelier-head p{font-size:13px}}
+.owner-banner{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;margin:18px 0 12px;border-radius:18px;background:linear-gradient(120deg,#42132a,#882643);color:#ffe3a7;padding:8px 18px;font:700 14px/1.4 var(--f-ui)}
+.owner-banner a{display:inline-flex;align-items:center;min-height:44px;color:#fff4ec;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:470px){.owner-banner{padding:14px 16px 5px;gap:0;font-size:13px}}

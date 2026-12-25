@@ -1,3 +1,4 @@
+import { draftName, studioBanner } from '../premium/studio.js';
 import { options, PHOTO_MAX, weddingDesign } from '../premium/catalog.js';
 import { controls, showPlan } from '../premium/ui.js';
 import { setupSteps } from './steps.js';
@@ -9,6 +10,8 @@ import { buildInvitation, envelope } from './render.js';
 
 const FIELDS=['ttl','top','txt','sgn','grt','sdt','edt','plc','adr','drs','rby','rmx','rq','rct','ext','fnt','frm'];
 export function initEditor(onCreate) {
+ const DRAFT=draftName('inv-draft');
+ studioBanner(document.querySelector('.invite-main'));
  const m=fresh();let photos=[],busy=false;
  const pressed=(id,v)=>qsa('button[data-v]',$ (id)).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
  const read=()=>{
@@ -28,7 +31,7 @@ export function initEditor(onCreate) {
     $('note').textContent=m.photos.length>3?'Оставьте до трёх фото для Free.':'Базовое оформление выбрано. Посмотрите результат перед отправкой.';
   });return m;
  };
- const save=()=>{const d={f:{},pro:m.pro,photos:m.photos,rsv:$('rsv').checked,occ:m.occ,sty:m.style,cols:m.cols,prog:qsa('.program-row',$('prog')).map(r=>[r.querySelector('.pt').value,r.querySelector('.px').value])};FIELDS.forEach(k=>d.f[k]=$(k).value);return ls.set('inv-draft',d);};
+ const save=()=>{const d={f:{},pro:m.pro,photos:m.photos,rsv:$('rsv').checked,occ:m.occ,sty:m.style,cols:m.cols,prog:qsa('.program-row',$('prog')).map(r=>[r.querySelector('.pt').value,r.querySelector('.px').value])};FIELDS.forEach(k=>d.f[k]=$(k).value);return ls.set(DRAFT,d);};
  const render=()=>{$('stage').replaceChildren(buildInvitation(read(),{prev:true,urls:photos.filter(p=>p.url).map(p=>p.url)}));};
  const later=debounce(render,150);
  const refresh=(now=false)=>{read();const saved=save();if(!saved)$('note').textContent='Не удалось сохранить черновик в этом браузере. Не закрывайте страницу до создания ссылки.';if(now)render();else later();};
@@ -89,7 +92,7 @@ export function initEditor(onCreate) {
  $('clear').addEventListener('click',()=>{
   if(!confirm('Очистить всё приглашение и сохранённый черновик?'))return;
   FIELDS.forEach(k=>$(k).value='');$('fnt').value='script';$('frm').value='vy';$('rmx').value='2';$('rsv').checked=true;
-  photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];m.cols=[];m.style='classic';pressed('sty',m.style);m.pro={};syncPremium();$('prog').replaceChildren();renderCols();renderThumbs();fontSync();pressed('frmp','vy');$('ps').textContent='';refresh(true);ls.del('inv-draft');
+  photos.forEach(p=>URL.revokeObjectURL(p.url));photos=[];m.cols=[];m.style='classic';pressed('sty',m.style);m.pro={};syncPremium();$('prog').replaceChildren();renderCols();renderThumbs();fontSync();pressed('frmp','vy');$('ps').textContent='';refresh(true);ls.del(DRAFT);
  });
  const showPreview=()=>{$('preview-stage').replaceChildren(envelope(read(),{prev:true,urls:photos.filter(p=>p.url).map(p=>p.url)}));openModal($('preview-dialog'));};
  $('pv').addEventListener('click',showPreview);$('preview-top').addEventListener('click',showPreview);
@@ -100,7 +103,7 @@ export function initEditor(onCreate) {
   if($('ext').value.trim()&&!m.ext){$('ext').focus();$('note').textContent='Проверьте ссылку на песню или очистите поле.';return;}
   $('invite-form').inert=true;$('mk').disabled=true;$('mk').classList.add('is-loading');$('note').textContent='Бережно собираем приглашение…';
   try{if(await onCreate(JSON.parse(JSON.stringify(m)))) {
-    ls.del('inv-draft');
+    ls.del(DRAFT);
     if(photos.length){
       photos.forEach(p=>URL.revokeObjectURL(p.url)); photos=[]; renderThumbs();render();
       $('ps').textContent='Фотографии сохранены в приглашении. Для следующей ссылки выберите фото заново.';
@@ -108,7 +111,7 @@ export function initEditor(onCreate) {
   }}catch{$('note').textContent='Не удалось создать приглашение. Черновик сохранён, попробуйте ещё раз.';}
   finally{$('invite-form').inert=false;$('mk').disabled=false;$('mk').classList.remove('is-loading');}
  });
- const d=ls.get('inv-draft');
+ const d=ls.get(DRAFT);
  if(d&&typeof d==='object'){
   m.pro=options(d.pro);photos=(Array.isArray(d.photos)?d.photos:[]).filter(id=>MID_RE.test(id)).slice(0,PHOTO_MAX).map(id=>({id,url:mediaUrl(id)}));
   renderThumbs();

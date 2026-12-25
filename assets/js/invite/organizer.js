@@ -1,3 +1,4 @@
+import { isStudioOwner, publish } from '../premium/studio.js';
 import { extras } from '../premium/catalog.js';
 import { authorize } from '../premium/ui.js';
 import { track, creationError } from '../analytics.js';
@@ -67,12 +68,12 @@ export function initOrganizer(){
   const data=encode(m);
   if(pending?.data!==data)pending={data,rid:rand62(43)};
   if(!await authorize(m,pending)){$('note').textContent='Создание отменено. Можно продолжить редактирование.';return;}
-  const r=await call('/api/cards',{method:'POST',body:pending,retry:1});
+  const r=await publish(pending);
   if(r.status===402)delete pending.code;
   if(!r.ok)creationError(r.status);
   let id='',key='';
   if(r.ok&&ID_RE.test(r.data?.id)&&KEY_RE.test(r.data?.key)){id=r.data.id;key=r.data.key;}
-  else if(extras(m).length || m.photos.length || (r.status!==0&&r.status!==503)){
+  else if(isStudioOwner || extras(m).length || m.photos.length || (r.status!==0&&r.status!==503)){
    $('note').textContent=r.data?.error==='media_missing'?'Некоторые фото уже недоступны. Удалите их из приглашения и добавьте заново.':r.error||'Сервер вернул неполный ответ. Попробуйте ещё раз.';
    toast($('note').textContent,'err');return;
   }

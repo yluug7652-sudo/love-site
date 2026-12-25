@@ -1,3 +1,4 @@
+import { createCard } from '../lib/create.js';
 // Панель модератора: жалобы, поиск открытки по ссылке, последние открытки, ошибки сервера.
 import { rand62, sha, redis, send, fail, readJson, sameOrigin, limited, overMisses, addMiss, tooMany, wipeCard, adminAuth, toObj, wrap, isId } from '../lib/server.js';
 
@@ -63,6 +64,7 @@ export default wrap(async (req, res) => {
   }
 
   if (req.method === 'POST') {
+    if (u.searchParams.get('view') === 'create') return createCard(req, res, true);
     const body = await readJson(req, res, 2000);
     if (body === undefined) return;
     const { id, action } = body;
